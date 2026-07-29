@@ -1,0 +1,68 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: animedoro_app
+    volumes:
+      - ./src:/var/www/html
+    environment:
+      APP_NAME: Animedoro
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: animedoro
+      DB_USERNAME: animedoro
+      DB_PASSWORD: animedoro
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - animedoro
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: animedoro_nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - ./src:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - animedoro
+
+  mysql:
+    image: mysql:8.4
+    container_name: animedoro_mysql
+    environment:
+      MYSQL_DATABASE: animedoro
+      MYSQL_USER: animedoro
+      MYSQL_PASSWORD: animedoro
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - animedoro_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - animedoro
+
+volumes:
+  animedoro_mysql_data:
+
+networks:
+  animedoro:
+    driver: bridge

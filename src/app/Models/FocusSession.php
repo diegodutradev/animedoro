@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class FocusSession extends Model
+{
+    use HasFactory;
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+    public const STATUS_COMPLETED = 'completed';
+    public const STATUS_CANCELLED = 'cancelled';
+
+    protected $fillable = [
+        'started_at',
+        'ended_at',
+        'planned_minutes',
+        'status',
+        'anime_id',
+        'episode_watched',
+        'user_id',
+    ];
+
+    protected $casts = [
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+        'planned_minutes' => 'integer',
+        'episode_watched' => 'integer',
+    ];
+
+    public function anime(): BelongsTo
+    {
+        return $this->belongsTo(Anime::class);
+    }
+
+    public function durationInMinutes(): ?int
+    {
+        if (! $this->ended_at) {
+            return null;
+        }
+
+        return $this->started_at->diffInMinutes($this->ended_at);
+    }
+}
