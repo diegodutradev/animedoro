@@ -2,8 +2,8 @@
 
 namespace App\Livewire;
 
-use App\Models\Anime;
-use App\Services\JikanApiService;
+use App\UseCases\Anime\SaveAnimeFromSearchUseCase;
+use App\UseCases\Anime\SearchAnimeUseCase;
 use Livewire\Component;
 
 class AnimeSearch extends Component
@@ -11,19 +11,12 @@ class AnimeSearch extends Component
     public string $query = '';
     public array $results = [];
 
-    public function updatedQuery(): void
+    public function updatedQuery(SearchAnimeUseCase $useCase): void
     {
-        $query = trim($this->query);
-
-        if (mb_strlen($query) < 3) {
-            $this->results = [];
-            return;
-        }
-
-        $this->results = app(JikanApiService::class)->searchAnime($query);
+        $this->results = $useCase->execute($this->query);
     }
 
-    public function save(int $malId): void
+    public function save(int $malId, SaveAnimeFromSearchUseCase $useCase): void
     {
         $data = collect($this->results)->firstWhere('mal_id', $malId);
 
@@ -31,18 +24,7 @@ class AnimeSearch extends Component
             return;
         }
 
-        Anime::firstOrCreate(
-            ['mal_id' => $data['mal_id']],
-            [
-                'title' => $data['title'],
-                'title_english' => $data['title_english'],
-                'image_url' => $data['image_url'],
-                'total_episodes' => $data['total_episodes'],
-                'synopsis' => $data['synopsis'],
-                'score' => $data['score'],
-                'status' => Anime::STATUS_WATCHING,
-            ]
-        );
+        $useCase->execute($data);
 
         $this->dispatch('anime-saved');
     }

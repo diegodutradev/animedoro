@@ -39,19 +39,4 @@ class Anime extends Model
     {
         return $this->hasMany(FocusSession::class);
     }
-
-    /**
-     * Marca um episódio como assistido e ajusta o status para "completed"
-     * automaticamente quando o total de episódios é atingido.
-     */
-    public function markEpisodeWatched(int $episodeNumber): void
-    {
-        $this->current_episode = max($this->current_episode, $episodeNumber);
-
-        if ($this->total_episodes && $this->current_episode >= $this->total_episodes) {
-            $this->status = self::STATUS_COMPLETED;
-        }
-
-        $this->save();
-    }
 }

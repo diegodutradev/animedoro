@@ -2,7 +2,8 @@
 
 namespace App\Livewire;
 
-use App\Models\Anime;
+use App\Repositories\Contracts\AnimeRepositoryInterface;
+use App\UseCases\Anime\UpdateAnimeStatusUseCase;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -14,17 +15,15 @@ class AnimeLibrary extends Component
         // Só força o componente a re-renderizar; a query roda de novo no render().
     }
 
-    public function updateStatus(int $animeId, string $status): void
+    public function updateStatus(int $animeId, string $status, UpdateAnimeStatusUseCase $useCase): void
     {
-        Anime::where('id', $animeId)->update(['status' => $status]);
+        $useCase->execute($animeId, $status);
     }
 
-    public function render()
+    public function render(AnimeRepositoryInterface $animes)
     {
         return view('livewire.anime-library', [
-            'animes' => Anime::orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
-                ->orderBy('title')
-                ->get(),
+            'animes' => $animes->all(),
         ]);
     }
 }
