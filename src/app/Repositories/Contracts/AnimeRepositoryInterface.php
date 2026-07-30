@@ -22,4 +22,6 @@ interface AnimeRepositoryInterface
     public function updateStatus(int $id, string $status): void;
 
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime;
+
+    public function completedCount(): int;
 }

@@ -12,10 +12,6 @@ class CompleteFocusSessionUseCase
     ) {
     }
 
-    /**
-     * Retorna true se a sessão foi realmente concluída (o tempo bateu de verdade),
-     * false se foi ignorada — ex: o cliente tentou completar antes da hora.
-     */
     public function execute(int $sessionId): bool
     {
         $session = $this->focusSessions->find($sessionId);
@@ -24,7 +20,15 @@ class CompleteFocusSessionUseCase
             return false;
         }
 
-        if (now()->lt($session->started_at->copy()->addMinutes($session->planned_minutes))) {
+        if ($session->paused_at) {
+            return false;
+        }
+
+        $deadline = $session->started_at->copy()
+            ->addMinutes($session->planned_minutes)
+            ->addSeconds($session->total_paused_seconds ?? 0);
+
+        if (now()->lt($deadline)) {
             return false;
         }
 

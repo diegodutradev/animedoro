@@ -25,7 +25,7 @@
             @foreach ($recentSessions as $session)
                 <div class="flex items-center justify-between bg-zinc-900 rounded-lg p-3 text-sm">
                     <div>
-                        <p>{{ $session->started_at->format('d/m/Y H:i') }}</p>
+                        <p>{{ $session->durationInMinutes() }} min focados</p>
                         <p class="text-zinc-500">
                             @if ($session->anime)
                                 {{ $session->anime->title }} — ep. {{ $session->episode_watched }}

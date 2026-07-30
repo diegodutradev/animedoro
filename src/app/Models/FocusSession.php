@@ -21,6 +21,8 @@ class FocusSession extends Model
         'status',
         'anime_id',
         'episode_watched',
+        'paused_at',
+        'total_paused_seconds',
         'user_id',
     ];
 
@@ -29,6 +31,8 @@ class FocusSession extends Model
         'ended_at' => 'datetime',
         'planned_minutes' => 'integer',
         'episode_watched' => 'integer',
+        'paused_at' => 'datetime',
+        'total_paused_seconds' => 'integer',
     ];
 
     public function anime(): BelongsTo

@@ -41,7 +41,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function totalFocusMinutes(): int
     {
-        $total = FocusSession::where('status', FocusSession::STATUS_COMPLETED)
+        $total = FocusSession::whereIn('status', [FocusSession::STATUS_COMPLETED, FocusSession::STATUS_CANCELLED])
             ->whereNotNull('ended_at')
             ->selectRaw('SUM(TIMESTAMPDIFF(MINUTE, started_at, ended_at)) as total')
             ->value('total');
@@ -52,5 +52,13 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
     public function totalEpisodesWatched(): int
     {
         return FocusSession::whereNotNull('episode_watched')->count();
+    }
+
+    public function mostRecentWithAnime(): ?FocusSession
+    {
+        return FocusSession::with('anime')
+            ->whereNotNull('anime_id')
+            ->latest('started_at')
+            ->first();
     }
 }

@@ -6,7 +6,9 @@ use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use App\UseCases\FocusSession\CancelFocusSessionUseCase;
 use App\UseCases\FocusSession\CompleteFocusSessionUseCase;
+use App\UseCases\FocusSession\PauseFocusSessionUseCase;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
+use App\UseCases\FocusSession\ResumeFocusSessionUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
 use Livewire\Component;
 
@@ -16,6 +18,9 @@ class Timer extends Component
     public string $status = 'idle'; // idle | in_progress | awaiting_reward
     public ?string $startedAt = null;
     public int $plannedMinutes = 60;
+    public int $totalPausedSeconds = 0;
+    public bool $isPaused = false;
+    public ?string $pausedAt = null;
 
     public ?int $selectedAnimeId = null;
     public ?int $episodeNumber = null;
@@ -29,6 +34,9 @@ class Timer extends Component
             $this->status = 'in_progress';
             $this->startedAt = $active->started_at->toIso8601String();
             $this->plannedMinutes = $active->planned_minutes;
+            $this->totalPausedSeconds = $active->total_paused_seconds;
+            $this->isPaused = (bool) $active->paused_at;
+            $this->pausedAt = $active->paused_at?->toIso8601String();
         }
     }
 
@@ -39,6 +47,23 @@ class Timer extends Component
         $this->sessionId = $session->id;
         $this->status = 'in_progress';
         $this->startedAt = $session->started_at->toIso8601String();
+        $this->totalPausedSeconds = 0;
+        $this->isPaused = false;
+        $this->pausedAt = null;
+    }
+
+    public function pause(PauseFocusSessionUseCase $useCase): void
+    {
+        $useCase->execute($this->sessionId);
+        $this->isPaused = true;
+        $this->pausedAt = now()->toIso8601String();
+    }
+
+    public function resume(ResumeFocusSessionUseCase $useCase): void
+    {
+        $this->totalPausedSeconds = $useCase->execute($this->sessionId);
+        $this->isPaused = false;
+        $this->pausedAt = null;
     }
 
     public function cancel(CancelFocusSessionUseCase $useCase): void
@@ -47,14 +72,14 @@ class Timer extends Component
             $useCase->execute($this->sessionId);
         }
 
-        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber']);
+        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
         $this->status = 'idle';
     }
 
     /**
      * Chamado pelo Alpine quando a contagem client-side chega a zero.
      */
-    public function complete(CompleteFocusSessionUseCase $useCase): void
+    public function complete(CompleteFocusSessionUseCase $useCase, FocusSessionRepositoryInterface $focusSessions): void
     {
         if (! $this->sessionId) {
             return;
@@ -62,6 +87,20 @@ class Timer extends Component
 
         if ($useCase->execute($this->sessionId)) {
             $this->status = 'awaiting_reward';
+            $this->suggestReward($focusSessions);
+        }
+    }
+
+    public function updatedSelectedAnimeId(AnimeRepositoryInterface $animes): void
+    {
+        if (! $this->selectedAnimeId) {
+            return;
+        }
+
+        $anime = $animes->find($this->selectedAnimeId);
+
+        if ($anime) {
+            $this->episodeNumber = $anime->current_episode + 1;
         }
     }
 
@@ -84,8 +123,18 @@ class Timer extends Component
 
     protected function finishRewardFlow(): void
     {
-        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber']);
+        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
         $this->status = 'idle';
+    }
+
+    protected function suggestReward(FocusSessionRepositoryInterface $focusSessions): void
+    {
+        $lastSession = $focusSessions->mostRecentWithAnime();
+
+        if ($lastSession && $lastSession->anime) {
+            $this->selectedAnimeId = $lastSession->anime->id;
+            $this->episodeNumber = $lastSession->anime->current_episode + 1;
+        }
     }
 
     public function render(AnimeRepositoryInterface $animes)

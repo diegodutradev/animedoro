@@ -49,4 +49,9 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
     {
         return Anime::firstOrCreate(['mal_id' => $malId], $attributes);
     }
+
+    public function completedCount(): int
+    {
+        return Anime::where('status', Anime::STATUS_COMPLETED)->count();
+    }
 }
