@@ -22,4 +22,8 @@ interface FocusSessionRepositoryInterface
     public function totalEpisodesWatched(): int;
 
     public function mostRecentWithAnime(): ?FocusSession;
+
+    public function completedSessionsCount(): int;
+
+    public function cancelledSessionsCount(): int;
 }

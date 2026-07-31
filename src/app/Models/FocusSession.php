@@ -46,6 +46,8 @@ class FocusSession extends Model
             return null;
         }
 
-        return $this->started_at->diffInMinutes($this->ended_at);
+        $activeSeconds = $this->started_at->diffInSeconds($this->ended_at) - $this->total_paused_seconds;
+
+        return (int) round(max(0, $activeSeconds) / 60);
     }
 }

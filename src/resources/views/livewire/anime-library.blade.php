@@ -14,7 +14,7 @@
                         <p class="font-semibold truncate">{{ $anime->title }}</p>
                         <p class="text-sm text-zinc-500">Ep. {{ $anime->current_episode }} / {{ $anime->total_episodes ?? '?' }}</p>
                     </div>
-                    <select wire:change="updateStatus({{ $anime->id }}, $event.target.value)" class="text-sm rounded bg-zinc-800 border-zinc-700 text-zinc-100">
+                    <select wire:change="updateStatus({{ $anime->id }}, $event.target.value)" class="text-sm rounded-lg bg-black/20 border border-white/10 text-paper shrink-0 px-3 py-2 focus:border-focus-glow/50 transition-colors">
                         <option value="watching" @selected($anime->status === 'watching')>Assistindo</option>
                         <option value="plan_to_watch" @selected($anime->status === 'plan_to_watch')>Pretendo assistir</option>
                         <option value="completed" @selected($anime->status === 'completed')>Concluído</option>

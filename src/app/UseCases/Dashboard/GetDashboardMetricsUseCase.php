@@ -15,11 +15,17 @@ class GetDashboardMetricsUseCase
 
     public function execute(): array
     {
+        $completed = $this->focusSessions->completedSessionsCount();
+        $cancelled = $this->focusSessions->cancelledSessionsCount();
+        $totalSessions = $completed + $cancelled;
+
         return [
             'totalFocusMinutes' => $this->focusSessions->totalFocusMinutes(),
             'totalEpisodesWatched' => $this->focusSessions->totalEpisodesWatched(),
             'completedAnimesCount' => $this->animes->completedCount(),
             'recentSessions' => $this->focusSessions->recent(),
+            'completionRate' => $totalSessions > 0 ? (int) round(($completed / $totalSessions) * 100) : 0,
+            'totalSessions' => $totalSessions,
         ];
     }
 }

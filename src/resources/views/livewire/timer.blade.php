@@ -1,98 +1,161 @@
-<div>
+<div x-data="animedoroTimer()" x-init="init()">
     @if ($status === 'idle')
         <div wire:key="timer-idle" class="text-center py-16">
-            <p class="text-zinc-400 mb-6">Pronto pra um bloco de foco de {{ $plannedMinutes }} minutos?</p>
-            <button wire:click="start" class="px-6 py-3 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold transition">
+            <div class="relative w-72 h-72 mx-auto">
+                <svg class="w-72 h-72 -rotate-90" viewBox="0 0 200 200">
+                    <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" class="stroke-white/10" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <p class="font-timer text-5xl font-bold tabular-nums text-paper/30">{{ sprintf('%02d:00', $plannedMinutes) }}</p>
+                    <p class="text-paper/40 text-sm mt-2">pronto pra focar</p>
+                </div>
+            </div>
+
+            <p class="text-paper/50 mt-8 mb-6 max-w-xs mx-auto">
+                {{ $plannedMinutes }} minutos de foco — no final, um episódio de anime te espera.
+            </p>
+
+            <button wire:click="start"
+                    class="px-8 py-3.5 rounded-full bg-reward-glow text-ink font-display font-semibold
+                           transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
                 Iniciar foco
             </button>
         </div>
-        <script>document.title = 'Animedoro';</script>
     @elseif ($status === 'in_progress')
-        <div wire:key="timer-in-progress-{{ $isPaused ? 'paused' : 'running' }}"
-             x-data="animedoroTimer('{{ $startedAt }}', {{ $plannedMinutes }}, {{ $totalPausedSeconds }}, {{ $isPaused ? 'true' : 'false' }}, {{ $pausedAt ? "'{$pausedAt}'" : 'null' }})"
-             class="text-center py-16">
-            <p class="text-6xl font-mono font-bold tabular-nums" x-text="display"></p>
-            <p class="text-zinc-400 mt-2">{{ $isPaused ? 'foco pausado' : 'foco em andamento' }}</p>
+        <div wire:key="timer-in-progress" class="text-center py-16">
+            <div class="relative w-72 h-72 mx-auto">
+                <svg class="w-72 h-72 -rotate-90" viewBox="0 0 200 200">
+                    <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" class="stroke-white/10" />
+                    <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" stroke-linecap="round"
+                            class="{{ $isPaused ? 'stroke-white/30' : 'stroke-focus-glow' }}"
+                            stroke-dasharray="565.48"
+                            x-bind:stroke-dashoffset="565.48 * (1 - progress)"
+                            style="transition: stroke-dashoffset 1s linear, stroke 500ms ease;" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <p class="font-timer text-5xl font-bold tabular-nums" x-text="display"></p>
+                    <p class="text-paper/50 text-sm mt-2">{{ $isPaused ? 'foco pausado' : 'foco em andamento' }}</p>
+                </div>
+            </div>
 
-            <div class="mt-8 flex justify-center gap-3">
+            <div class="mt-10 flex justify-center gap-3">
                 @if ($isPaused)
-                    <button wire:click="resume" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition">Retomar</button>
+                    <button wire:click="resume"
+                            class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
+                        Retomar
+                    </button>
                 @else
-                    <button wire:click="pause" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition">Pausar</button>
+                    <button wire:click="pause"
+                            class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
+                        Pausar
+                    </button>
                 @endif
-                <button wire:click="cancel" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition">Cancelar</button>
+                <button wire:click="cancel"
+                        class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
+                    Cancelar
+                </button>
             </div>
         </div>
     @elseif ($status === 'awaiting_reward')
         <div wire:key="timer-awaiting-reward" class="text-center py-16">
-            <p class="text-3xl font-bold mb-2">🎉 Hora do anime!</p>
-            <p class="text-zinc-400 mb-8">Qual episódio você vai assistir?</p>
+            <p class="font-display text-3xl font-bold mb-2">🎉 Hora do anime!</p>
+            <p class="text-paper/60 mb-8">Qual episódio você vai assistir?</p>
 
             @if ($trackedAnimes->isEmpty())
-                <p class="text-zinc-500 mb-6">Você ainda não tem nenhum anime "Em Acompanhamento". Adicione um na biblioteca antes de vincular o episódio.</p>
-                <button wire:click="skipReward" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition">Fechar sessão sem vincular</button>
+                <p class="text-paper/50 mb-6">Você ainda não tem nenhum anime "Em Acompanhamento". Adicione um na biblioteca antes de vincular o episódio.</p>
+                <button wire:click="skipReward" class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Fechar sessão sem vincular</button>
             @else
                 <div class="max-w-xs mx-auto text-left space-y-4">
                     <div>
-                        <label class="block text-sm text-zinc-400 mb-1">Anime</label>
-                        <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-zinc-900 border-zinc-700 text-zinc-100">
+                        <label class="block text-sm text-paper/60 mb-1.5">Anime</label>
+                        <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                       focus:border-focus-glow/50 transition-colors">
                             <option value="">Selecione...</option>
                             @foreach ($trackedAnimes as $anime)
                                 <option value="{{ $anime->id }}">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>
                             @endforeach
                         </select>
-                        @error('selectedAnimeId') <span class="text-rose-400 text-sm">{{ $message }}</span> @enderror
+                        @error('selectedAnimeId') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-sm text-zinc-400 mb-1">Episódio assistido</label>
-                        <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-zinc-900 border-zinc-700 text-zinc-100">
-                        <p class="text-xs text-zinc-500 mt-1">Sugerido com base no seu progresso — ajuste se precisar.</p>
-                        @error('episodeNumber') <span class="text-rose-400 text-sm">{{ $message }}</span> @enderror
+                        <label class="block text-sm text-paper/60 mb-1.5">Episódio assistido</label>
+                        <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                      focus:border-focus-glow/50 transition-colors">
+                        <p class="text-xs text-paper/40 mt-1">Sugerido com base no seu progresso — ajuste se precisar.</p>
+                        @error('episodeNumber') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="flex gap-3 pt-2">
-                        <button wire:click="registerEpisode" class="flex-1 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold transition">Registrar</button>
-                        <button wire:click="skipReward" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition">Pular</button>
+                        <button wire:click="registerEpisode"
+                                class="flex-1 px-4 py-2.5 rounded-full bg-reward-glow text-ink font-display font-semibold transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
+                            Registrar
+                        </button>
+                        <button wire:click="skipReward" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Pular</button>
                     </div>
                 </div>
             @endif
         </div>
-        <script>document.title = 'Animedoro';</script>
     @endif
 
     <script>
         document.addEventListener('alpine:init', () => {
-            Alpine.data('animedoroTimer', (startedAt, plannedMinutes, totalPausedSeconds, isPaused, pausedAt) => ({
-                endsAt: new Date(startedAt).getTime() + (plannedMinutes * 60 + totalPausedSeconds) * 1000,
-                isPaused: isPaused,
+            Alpine.data('animedoroTimer', () => ({
+                isPaused: false,
                 remaining: 0,
+                totalDuration: 0,
+                endsAt: null,
                 intervalId: null,
                 display: '--:--',
 
+                get progress() {
+                    if (!this.totalDuration) return 0;
+                    return Math.min(1, Math.max(0, 1 - (this.remaining / this.totalDuration)));
+                },
+
                 init() {
-                    if (this.isPaused && pausedAt) {
-                        // Congela o cálculo no instante em que a pausa começou — não em "agora",
-                        // pra não "perder tempo" a cada refresh enquanto está pausado.
-                        this.remaining = Math.max(0, Math.round((this.endsAt - new Date(pausedAt).getTime()) / 1000));
-                        this.render();
-                        return;
-                    }
+                    this.recalculate();
+                    this.$wire.$watch('status', () => this.recalculate());
+                    this.$wire.$watch('isPaused', () => this.recalculate());
 
-                    this.updateDisplay();
-                    this.intervalId = setInterval(() => this.updateDisplay(), 1000);
-
-                    // Sem isso, trocar de estado (pausar/retomar/cancelar) deixa esse
-                    // interval "zumbi" rodando pra sempre em segundo plano.
+                    this.intervalId = setInterval(() => this.tick(), 1000);
                     this.$cleanup(() => clearInterval(this.intervalId));
                 },
 
-                updateDisplay() {
+                recalculate() {
+                    const status = this.$wire.status;
+                    Alpine.store('theme').state = status === 'in_progress' ? 'focus'
+                        : status === 'awaiting_reward' ? 'reward'
+                        : 'idle';
+
+                    if (status !== 'in_progress' || !this.$wire.startedAt) {
+                        document.title = 'Animedoro';
+                        this.display = '--:--';
+                        return;
+                    }
+
+                    this.isPaused = this.$wire.isPaused;
+                    this.totalDuration = this.$wire.plannedMinutes * 60;
+                    this.endsAt = new Date(this.$wire.startedAt).getTime()
+                        + (this.$wire.plannedMinutes * 60 + this.$wire.totalPausedSeconds) * 1000;
+
+                    const anchor = (this.isPaused && this.$wire.pausedAt)
+                        ? new Date(this.$wire.pausedAt).getTime()
+                        : Date.now();
+
+                    this.remaining = Math.max(0, Math.round((this.endsAt - anchor) / 1000));
+                    this.render();
+                },
+
+                tick() {
+                    if (this.$wire.status !== 'in_progress' || this.isPaused) {
+                        return;
+                    }
+
                     this.remaining = Math.max(0, Math.round((this.endsAt - Date.now()) / 1000));
                     this.render();
 
                     if (this.remaining <= 0) {
-                        clearInterval(this.intervalId);
                         this.playCompletionSound();
                         this.$wire.complete();
                     }
