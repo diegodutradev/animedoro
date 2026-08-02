@@ -1,4 +1,6 @@
 <div x-data="animedoroTimer()" x-init="init()">
+    <x-confirm-modal />
+
     @if ($status === 'idle')
         <div wire:key="timer-idle" class="text-center py-16">
             <div class="relative w-72 h-72 mx-auto">
@@ -50,51 +52,55 @@
                         Pausar
                     </button>
                 @endif
-                <button wire:click="cancel"
+                <button @click="$dispatch('confirm-action', { message: 'Cancelar esse bloco de foco? O tempo já focado até agora ainda será contabilizado no dashboard.', action: 'cancel' })"
                         class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
                     Cancelar
                 </button>
             </div>
         </div>
     @elseif ($status === 'awaiting_reward')
-        <div wire:key="timer-awaiting-reward" class="text-center py-16">
-            <p class="font-display text-3xl font-bold mb-2">🎉 Hora do anime!</p>
-            <p class="text-paper/60 mb-8">Qual episódio você vai assistir?</p>
+        <div wire:key="timer-awaiting-reward"
+             class="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+             x-transition.opacity>
+            <div x-transition class="bg-reward-deep border border-reward-glow/30 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+                <p class="font-display text-3xl font-bold mb-2">🎉 Hora do anime!</p>
+                <p class="text-paper/60 mb-8">Qual episódio você vai assistir?</p>
 
-            @if ($trackedAnimes->isEmpty())
-                <p class="text-paper/50 mb-6">Você ainda não tem nenhum anime "Em Acompanhamento". Adicione um na biblioteca antes de vincular o episódio.</p>
-                <button wire:click="skipReward" class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Fechar sessão sem vincular</button>
-            @else
-                <div class="max-w-xs mx-auto text-left space-y-4">
-                    <div>
-                        <label class="block text-sm text-paper/60 mb-1.5">Anime</label>
-                        <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
-                                       focus:border-focus-glow/50 transition-colors">
-                            <option value="">Selecione...</option>
-                            @foreach ($trackedAnimes as $anime)
-                                <option value="{{ $anime->id }}">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>
-                            @endforeach
-                        </select>
-                        @error('selectedAnimeId') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
-                    </div>
+                @if ($trackedAnimes->isEmpty())
+                    <p class="text-paper/50 mb-6">Você ainda não tem nenhum anime "Em Acompanhamento". Adicione um na biblioteca antes de vincular o episódio.</p>
+                    <button wire:click="skipReward" class="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Fechar sessão sem vincular</button>
+                @else
+                    <div class="text-left space-y-4">
+                        <div>
+                            <label class="block text-sm text-paper/60 mb-1.5">Anime</label>
+                            <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                           focus:border-reward-glow/50 transition-colors">
+                                <option value="">Selecione...</option>
+                                @foreach ($trackedAnimes as $anime)
+                                    <option value="{{ $anime->id }}">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>
+                                @endforeach
+                            </select>
+                            @error('selectedAnimeId') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
+                        </div>
 
-                    <div>
-                        <label class="block text-sm text-paper/60 mb-1.5">Episódio assistido</label>
-                        <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
-                                      focus:border-focus-glow/50 transition-colors">
-                        <p class="text-xs text-paper/40 mt-1">Sugerido com base no seu progresso — ajuste se precisar.</p>
-                        @error('episodeNumber') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
-                    </div>
+                        <div>
+                            <label class="block text-sm text-paper/60 mb-1.5">Episódio assistido</label>
+                            <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                          focus:border-reward-glow/50 transition-colors">
+                            <p class="text-xs text-paper/40 mt-1">Sugerido com base no seu progresso — ajuste se precisar.</p>
+                            @error('episodeNumber') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
+                        </div>
 
-                    <div class="flex gap-3 pt-2">
-                        <button wire:click="registerEpisode"
-                                class="flex-1 px-4 py-2.5 rounded-full bg-reward-glow text-ink font-display font-semibold transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
-                            Registrar
-                        </button>
-                        <button wire:click="skipReward" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Pular</button>
+                        <div class="flex gap-3 pt-2">
+                            <button wire:click="registerEpisode"
+                                    class="flex-1 px-4 py-2.5 rounded-full bg-reward-glow text-ink font-display font-semibold transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
+                                Registrar
+                            </button>
+                            <button wire:click="skipReward" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">Pular</button>
+                        </div>
                     </div>
-                </div>
-            @endif
+                @endif
+            </div>
         </div>
     @endif
 

@@ -6,6 +6,7 @@ use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\UseCases\Anime\UpdateAnimeStatusUseCase;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use App\UseCases\Anime\RemoveAnimeUseCase;
 
 class AnimeLibrary extends Component
 {
@@ -18,6 +19,7 @@ class AnimeLibrary extends Component
     public function updateStatus(int $animeId, string $status, UpdateAnimeStatusUseCase $useCase): void
     {
         $useCase->execute($animeId, $status);
+        $this->dispatch('toast', message: 'Status atualizado.');
     }
 
     public function render(AnimeRepositoryInterface $animes)
@@ -25,5 +27,11 @@ class AnimeLibrary extends Component
         return view('livewire.anime-library', [
             'animes' => $animes->all(),
         ]);
+    }
+
+    public function remove(int $animeId, RemoveAnimeUseCase $useCase): void
+    {
+        $useCase->execute($animeId);
+        $this->dispatch('toast', message: 'Anime removido da sua lista.');
     }
 }

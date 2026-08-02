@@ -74,11 +74,10 @@ class Timer extends Component
 
         $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
         $this->status = 'idle';
+
+        $this->dispatch('toast', message: 'Sessão cancelada — o tempo focado até aqui foi contabilizado no dashboard.');
     }
 
-    /**
-     * Chamado pelo Alpine quando a contagem client-side chega a zero.
-     */
     public function complete(CompleteFocusSessionUseCase $useCase, FocusSessionRepositoryInterface $focusSessions): void
     {
         if (! $this->sessionId) {
@@ -104,7 +103,7 @@ class Timer extends Component
         }
     }
 
-    public function registerEpisode(RegisterEpisodeWatchedUseCase $useCase): void
+    public function registerEpisode(RegisterEpisodeWatchedUseCase $useCase, AnimeRepositoryInterface $animes): void
     {
         $this->validate([
             'selectedAnimeId' => 'required|exists:animes,id',
@@ -113,12 +112,18 @@ class Timer extends Component
 
         $useCase->execute($this->sessionId, $this->selectedAnimeId, $this->episodeNumber);
 
+        $anime = $animes->find($this->selectedAnimeId);
+        $episode = $this->episodeNumber;
+
         $this->finishRewardFlow();
+
+        $this->dispatch('toast', message: "Episódio {$episode} de \"{$anime->title}\" registrado!");
     }
 
     public function skipReward(): void
     {
         $this->finishRewardFlow();
+        $this->dispatch('toast', message: 'Sessão encerrada sem vincular um anime.');
     }
 
     protected function finishRewardFlow(): void

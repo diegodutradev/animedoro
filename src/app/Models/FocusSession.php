@@ -37,7 +37,7 @@ class FocusSession extends Model
 
     public function anime(): BelongsTo
     {
-        return $this->belongsTo(Anime::class);
+        return $this->belongsTo(Anime::class)->withTrashed();
     }
 
     public function durationInMinutes(): ?int

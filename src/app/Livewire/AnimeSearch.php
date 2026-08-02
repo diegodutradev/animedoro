@@ -24,9 +24,17 @@ class AnimeSearch extends Component
             return;
         }
 
-        $useCase->execute($data);
+        $anime = $useCase->execute($data);
+
+        $this->results = collect($this->results)->map(function (array $result) use ($malId) {
+            if ($result['mal_id'] === $malId) {
+                $result['already_added'] = true;
+            }
+            return $result;
+        })->all();
 
         $this->dispatch('anime-saved');
+        $this->dispatch('toast', message: "Você adicionou \"{$anime->title}\" à sua lista de animes!");
     }
 
     public function render()

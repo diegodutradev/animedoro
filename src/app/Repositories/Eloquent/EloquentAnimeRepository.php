@@ -47,11 +47,33 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime
     {
-        return Anime::firstOrCreate(['mal_id' => $malId], $attributes);
+        $anime = Anime::withTrashed()->where('mal_id', $malId)->first();
+
+        if ($anime) {
+            if ($anime->trashed()) {
+                $anime->restore();
+            }
+
+            return $anime;
+        }
+
+        return Anime::create(array_merge($attributes, ['mal_id' => $malId]));
     }
 
     public function completedCount(): int
     {
-        return Anime::where('status', Anime::STATUS_COMPLETED)->count();
+        // withTrashed: um anime concluído removido depois continua contando
+        // como conquista — remover da lista não deve apagar essa métrica.
+        return Anime::withTrashed()->where('status', Anime::STATUS_COMPLETED)->count();
+    }
+
+    public function existingMalIds(array $malIds): array
+    {
+        return Anime::whereIn('mal_id', $malIds)->pluck('mal_id')->all();
+    }
+
+    public function delete(int $id): void
+    {
+        Anime::where('id', $id)->delete();
     }
 }

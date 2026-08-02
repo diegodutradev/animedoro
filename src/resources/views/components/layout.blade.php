@@ -9,6 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 
+    <style>[x-cloak] { display: none !important; }</style>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -54,6 +56,27 @@
         <main>
             {{ $slot }}
         </main>
+    </div>
+
+    <div x-data="{ toasts: [] }"
+         x-on:toast.window="
+            const id = Date.now() + Math.random();
+            toasts.push({ id, message: $event.detail.message });
+            setTimeout(() => toasts = toasts.filter(t => t.id !== id), 3500);
+         "
+         class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 w-full max-w-xs">
+        <template x-for="toast in toasts" :key="toast.id">
+            <div x-show="true"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-2"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-200"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 class="bg-white/10 backdrop-blur-md border border-white/15 text-paper px-4 py-3 rounded-xl shadow-xl">
+                <p x-text="toast.message" class="text-sm"></p>
+            </div>
+        </template>
     </div>
 
     <script>
