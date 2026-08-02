@@ -23,6 +23,7 @@ class Anime extends Model
         'image_url',
         'total_episodes',
         'current_episode',
+        'previous_episode',
         'status',
         'synopsis',
         'score',
@@ -33,6 +34,7 @@ class Anime extends Model
         'mal_id' => 'integer',
         'total_episodes' => 'integer',
         'current_episode' => 'integer',
+        'previous_episode' => 'integer',
         'score' => 'decimal:2',
     ];
 

@@ -15,7 +15,16 @@
                     @endif
                     <div class="flex-1 min-w-0">
                         <p class="font-semibold truncate">{{ $anime->title }}</p>
-                        <p class="text-sm text-paper/50">Ep. {{ $anime->current_episode }} / {{ $anime->total_episodes ?? '?' }}</p>
+                        <div class="flex items-center gap-1 text-sm text-paper/50">
+                            <span>Ep.</span>
+                            <input type="number" min="0"
+                                   wire:key="episode-input-{{ $anime->id }}-{{ $anime->current_episode }}"
+                                   @if ($anime->total_episodes) max="{{ $anime->total_episodes }}" @endif
+                                   value="{{ $anime->current_episode }}"
+                                   wire:change="updateEpisode({{ $anime->id }}, $event.target.value)"
+                                   class="w-14 rounded bg-black/20 border border-white/10 text-paper text-center px-1 py-0.5 focus:border-focus-glow/50 transition-colors">
+                            <span>/ {{ $anime->total_episodes ?? '?' }}</span>
+                        </div>
                     </div>
 
                     @if ($anime->total_episodes)

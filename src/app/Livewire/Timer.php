@@ -10,6 +10,7 @@ use App\UseCases\FocusSession\PauseFocusSessionUseCase;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
 use App\UseCases\FocusSession\ResumeFocusSessionUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
+use App\UseCases\FocusSession\CheckFocusEligibilityUseCase;
 use Livewire\Component;
 
 class Timer extends Component
@@ -40,8 +41,19 @@ class Timer extends Component
         }
     }
 
-    public function start(StartFocusSessionUseCase $useCase): void
+    public function start(StartFocusSessionUseCase $useCase, CheckFocusEligibilityUseCase $eligibility)
     {
+        $check = $eligibility->execute();
+
+        if (! $check['eligible']) {
+            session()->flash('notice', $check['reason'] === 'all_completed'
+                ? 'Você completou todos os episódios da sua lista! Adicione um anime novo antes de focar.'
+                : 'Você precisa adicionar pelo menos um anime antes de começar a focar.');
+            session()->flash('notice_type', 'warning');
+
+            return $this->redirect('/animes');
+        }
+
         $session = $useCase->execute($this->plannedMinutes);
 
         $this->sessionId = $session->id;

@@ -40,11 +40,6 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
         return $anime->save();
     }
 
-    public function updateStatus(int $id, string $status): void
-    {
-        Anime::where('id', $id)->update(['status' => $status]);
-    }
-
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime
     {
         $anime = Anime::withTrashed()->where('mal_id', $malId)->first();
@@ -62,8 +57,6 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function completedCount(): int
     {
-        // withTrashed: um anime concluído removido depois continua contando
-        // como conquista — remover da lista não deve apagar essa métrica.
         return Anime::withTrashed()->where('status', Anime::STATUS_COMPLETED)->count();
     }
 
@@ -75,5 +68,10 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
     public function delete(int $id): void
     {
         Anime::where('id', $id)->delete();
+    }
+
+    public function hasAny(): bool
+    {
+        return Anime::exists();
     }
 }

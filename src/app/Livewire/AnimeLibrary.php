@@ -3,10 +3,11 @@
 namespace App\Livewire;
 
 use App\Repositories\Contracts\AnimeRepositoryInterface;
+use App\UseCases\Anime\RemoveAnimeUseCase;
+use App\UseCases\Anime\UpdateAnimeEpisodeUseCase;
 use App\UseCases\Anime\UpdateAnimeStatusUseCase;
 use Livewire\Attributes\On;
 use Livewire\Component;
-use App\UseCases\Anime\RemoveAnimeUseCase;
 
 class AnimeLibrary extends Component
 {
@@ -22,16 +23,21 @@ class AnimeLibrary extends Component
         $this->dispatch('toast', message: 'Status atualizado.');
     }
 
-    public function render(AnimeRepositoryInterface $animes)
+    public function updateEpisode(int $animeId, int $episode, UpdateAnimeEpisodeUseCase $useCase): void
     {
-        return view('livewire.anime-library', [
-            'animes' => $animes->all(),
-        ]);
+        $useCase->execute($animeId, $episode);
     }
 
     public function remove(int $animeId, RemoveAnimeUseCase $useCase): void
     {
         $useCase->execute($animeId);
         $this->dispatch('toast', message: 'Anime removido da sua lista.');
+    }
+
+    public function render(AnimeRepositoryInterface $animes)
+    {
+        return view('livewire.anime-library', [
+            'animes' => $animes->all(),
+        ]);
     }
 }

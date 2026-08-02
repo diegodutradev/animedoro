@@ -61,7 +61,7 @@
     <div x-data="{ toasts: [] }"
          x-on:toast.window="
             const id = Date.now() + Math.random();
-            toasts.push({ id, message: $event.detail.message });
+            toasts.push({ id, message: $event.detail.message, type: $event.detail.type || 'info' });
             setTimeout(() => toasts = toasts.filter(t => t.id !== id), 3500);
          "
          class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 w-full max-w-xs">
@@ -73,7 +73,8 @@
                  x-transition:leave="transition ease-in duration-200"
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
-                 class="bg-white/10 backdrop-blur-md border border-white/15 text-paper px-4 py-3 rounded-xl shadow-xl">
+                 :class="toast.type === 'warning' ? 'border-reward-glow/40 bg-reward-deep/70' : 'border-white/15 bg-white/10'"
+                 class="backdrop-blur-md border text-paper px-4 py-3 rounded-xl shadow-xl">
                 <p x-text="toast.message" class="text-sm"></p>
             </div>
         </template>
@@ -86,5 +87,15 @@
     </script>
 
     @livewireScripts
+
+    @if (session('notice'))
+        <script>
+            document.addEventListener('alpine:initialized', () => {
+                window.dispatchEvent(new CustomEvent('toast', {
+                    detail: { message: @js(session('notice')), type: @js(session('notice_type', 'info')) }
+                }));
+            });
+        </script>
+    @endif
 </body>
 </html>

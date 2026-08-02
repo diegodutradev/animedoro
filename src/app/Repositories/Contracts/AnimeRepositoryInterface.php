@@ -19,12 +19,6 @@ interface AnimeRepositoryInterface
 
     public function save(Anime $anime): bool;
 
-    public function updateStatus(int $id, string $status): void;
-
-    /**
-     * Se já existir um registro (mesmo removido), restaura e devolve como
-     * está — preserva o progresso anterior, nunca sobrescreve com dados novos.
-     */
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime;
 
     public function completedCount(): int;
@@ -32,4 +26,6 @@ interface AnimeRepositoryInterface
     public function existingMalIds(array $malIds): array;
 
     public function delete(int $id): void;
+
+    public function hasAny(): bool;
 }
