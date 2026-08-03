@@ -2,40 +2,43 @@
     <x-confirm-modal />
 
     <div x-show="selectedAnime" x-cloak
-         class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-         x-transition.opacity>
+        class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        x-transition.opacity>
         <div @click.outside="selectedAnime = null" x-transition
-             class="bg-ink border border-white/10 rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto">
+            class="bg-ink border border-white/10 rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto">
             <template x-if="selectedAnime">
-                <div>
-                    <img :src="selectedAnime.image_url" x-show="selectedAnime.image_url" class="w-full aspect-[2/3] object-contain bg-black/20 rounded-t-2xl">
-                    <div class="p-6">
-                        <p class="font-display text-xl font-bold mb-3" x-text="selectedAnime.title"></p>
-
-                        <div class="grid grid-cols-2 gap-3 mb-5">
-                            <div x-show="selectedAnime.studio" class="bg-white/5 rounded-lg px-3 py-2">
-                                <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Estúdio</p>
-                                <p class="text-sm font-semibold text-paper truncate" x-text="selectedAnime.studio"></p>
-                            </div>
-                            <div x-show="selectedAnime.release_date" class="bg-white/5 rounded-lg px-3 py-2">
-                                <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Lançamento</p>
-                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.release_date"></p>
-                            </div>
-                            <div class="bg-white/5 rounded-lg px-3 py-2">
-                                <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Episódios</p>
-                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.total_episodes ?? '?'"></p>
-                            </div>
-                            <div x-show="selectedAnime.score" class="bg-white/5 rounded-lg px-3 py-2">
-                                <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Nota</p>
-                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.score"></p>
-                            </div>
+                <div class="p-6">
+                    <div class="flex gap-4 mb-5">
+                        <img :src="selectedAnime.image_url" x-show="selectedAnime.image_url"
+                            class="w-20 sm:w-24 h-auto rounded-lg shrink-0">
+                        <div class="min-w-0 flex items-center">
+                            <p class="font-display text-lg font-bold leading-snug" x-text="selectedAnime.title"></p>
                         </div>
-
-                        <p class="text-sm text-paper/70 leading-relaxed" x-text="selectedAnime.synopsis || 'Sem sinopse disponível.'"></p>
-                        <button @click="selectedAnime = null" class="mt-6 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
-                            Fechar
-                        </button>
                     </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <div x-show="selectedAnime.studio" class="bg-white/5 rounded-lg px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Estúdio</p>
+                            <p class="text-sm font-semibold text-paper truncate" x-text="selectedAnime.studio"></p>
+                        </div>
+                        <div x-show="selectedAnime.release_date" class="bg-white/5 rounded-lg px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Lançamento</p>
+                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.release_date"></p>
+                        </div>
+                        <div class="bg-white/5 rounded-lg px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Episódios</p>
+                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.total_episodes ?? '?'"></p>
+                        </div>
+                        <div x-show="selectedAnime.score" class="bg-white/5 rounded-lg px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-focus-glow/70 font-semibold mb-0.5">Nota</p>
+                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.score"></p>
+                        </div>
+                    </div>
+
+                    <p class="text-sm text-paper/70 leading-relaxed" x-text="selectedAnime.synopsis || 'Sem sinopse disponível.'"></p>
+                    <button @click="selectedAnime = null" class="mt-6 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-200 hover:scale-105">
+                        Fechar
+                    </button>
                 </div>
             </template>
         </div>
@@ -69,7 +72,7 @@
                             'score' => $anime->score,
                          ])">
                         @if ($anime->image_url)
-                            <img src="{{ $anime->image_url }}" alt="{{ $anime->title }}" class="w-full aspect-[2/3] object-contain bg-black/20">
+                            <img src="{{ $anime->image_url }}" alt="{{ $anime->title }}" class="w-full h-auto block">
                         @else
                             <div class="w-full aspect-[2/3] bg-black/20 flex items-center justify-center text-paper/20 text-xs">Sem capa</div>
                         @endif
