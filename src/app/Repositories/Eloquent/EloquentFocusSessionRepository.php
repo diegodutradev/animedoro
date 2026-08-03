@@ -4,7 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
-use Illuminate\Support\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 {
@@ -30,13 +30,12 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
         FocusSession::where('id', $id)->update($data);
     }
 
-    public function recent(int $limit = 10): Collection
+    public function paginate(int $perPage = 10): LengthAwarePaginator
     {
         return FocusSession::with('anime')
             ->whereIn('status', [FocusSession::STATUS_COMPLETED, FocusSession::STATUS_CANCELLED])
             ->latest('started_at')
-            ->limit($limit)
-            ->get();
+            ->paginate($perPage);
     }
 
     public function totalFocusMinutes(): int

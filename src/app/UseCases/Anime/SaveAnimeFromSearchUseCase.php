@@ -21,6 +21,8 @@ class SaveAnimeFromSearchUseCase
             'total_episodes' => $animeData['total_episodes'],
             'synopsis' => $animeData['synopsis'],
             'score' => $animeData['score'],
+            'studio' => $animeData['studio'] ?? null,
+            'release_date' => $animeData['release_date'] ?? null,
             'status' => Anime::STATUS_WATCHING,
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\Anime;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class EloquentAnimeRepository implements AnimeRepositoryInterface
@@ -18,11 +19,12 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
         return Anime::where('mal_id', $malId)->first();
     }
 
-    public function all(): Collection
+    public function paginate(?string $statusFilter = null, int $perPage = 8): LengthAwarePaginator
     {
-        return Anime::orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
+        return Anime::when($statusFilter, fn ($query) => $query->where('status', $statusFilter))
+            ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
             ->orderBy('title')
-            ->get();
+            ->paginate($perPage);
     }
 
     public function watching(): Collection

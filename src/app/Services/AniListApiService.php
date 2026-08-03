@@ -22,6 +22,8 @@ class AniListApiService
                     averageScore
                     description
                     status
+                    startDate { year month day }
+                    studios(isMain: true) { nodes { name } }
                 }
             }
         }
@@ -37,6 +39,8 @@ class AniListApiService
                 averageScore
                 description
                 status
+                startDate { year month day }
+                studios(isMain: true) { nodes { name } }
             }
         }
         GRAPHQL;
@@ -138,10 +142,6 @@ class AniListApiService
         return $mapped;
     }
 
-    /**
-     * Normaliza pro MESMO formato que o JikanApiService já produzia — é isso
-     * que permite trocar de provedor sem tocar em mais nada no app.
-     */
     protected function mapAnime(array $anime): array
     {
         return [
@@ -153,6 +153,25 @@ class AniListApiService
             'synopsis' => isset($anime['description']) ? strip_tags($anime['description']) : null,
             'score' => isset($anime['averageScore']) ? round($anime['averageScore'] / 10, 2) : null,
             'airing_status' => $anime['status'] ?? null,
+            'studio' => $anime['studios']['nodes'][0]['name'] ?? null,
+            'release_date' => $this->formatReleaseDate($anime['startDate'] ?? null),
         ];
+    }
+
+    protected function formatReleaseDate(?array $date): ?string
+    {
+        if (! $date || ! ($date['year'] ?? null)) {
+            return null;
+        }
+
+        if (($date['day'] ?? null) && ($date['month'] ?? null)) {
+            return sprintf('%02d/%02d/%d', $date['day'], $date['month'], $date['year']);
+        }
+
+        if ($date['month'] ?? null) {
+            return sprintf('%02d/%d', $date['month'], $date['year']);
+        }
+
+        return (string) $date['year'];
     }
 }

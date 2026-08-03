@@ -34,7 +34,7 @@
         </div>
     </div>
 
-    <h3 class="text-sm font-semibold text-paper/60 mb-3 uppercase tracking-wide">Histórico recente</h3>
+   <h3 class="text-sm font-semibold text-paper/60 mb-3 uppercase tracking-wide">Histórico recente</h3>
 
     @if ($recentSessions->isEmpty())
         <p class="text-paper/40">Nenhuma sessão registrada ainda.</p>
@@ -65,5 +65,19 @@
                 </div>
             @endforeach
         </div>
+
+        @if ($recentSessions->hasPages())
+            <div class="flex items-center justify-between mt-6 text-sm text-paper/50">
+                <button wire:click="previousPage" @disabled($recentSessions->onFirstPage())
+                        class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-200">
+                    ‹ Anterior
+                </button>
+                <span>Página {{ $recentSessions->currentPage() }} de {{ $recentSessions->lastPage() }}</span>
+                <button wire:click="nextPage" @disabled(! $recentSessions->hasMorePages())
+                        class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-200">
+                    Próxima ›
+                </button>
+            </div>
+        @endif
     @endif
 </div>

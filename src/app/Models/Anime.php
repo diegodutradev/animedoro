@@ -26,6 +26,8 @@ class Anime extends Model
         'previous_episode',
         'status',
         'synopsis',
+        'studio',
+        'release_date',
         'score',
         'user_id',
     ];

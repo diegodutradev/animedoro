@@ -23,7 +23,7 @@ class GetDashboardMetricsUseCase
             'totalFocusMinutes' => $this->focusSessions->totalFocusMinutes(),
             'totalEpisodesWatched' => $this->focusSessions->totalEpisodesWatched(),
             'completedAnimesCount' => $this->animes->completedCount(),
-            'recentSessions' => $this->focusSessions->recent(),
+            'recentSessions' => $this->focusSessions->paginate(),
             'completionRate' => $totalSessions > 0 ? (int) round(($completed / $totalSessions) * 100) : 0,
             'totalSessions' => $totalSessions,
         ];

@@ -3,7 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\FocusSession;
-use Illuminate\Support\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface FocusSessionRepositoryInterface
 {
@@ -15,7 +15,7 @@ interface FocusSessionRepositoryInterface
 
     public function update(int $id, array $data): void;
 
-    public function recent(int $limit = 10): Collection;
+    public function paginate(int $perPage = 10): LengthAwarePaginator;
 
     public function totalFocusMinutes(): int;
 

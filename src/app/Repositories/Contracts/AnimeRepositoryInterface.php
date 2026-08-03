@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Anime;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 interface AnimeRepositoryInterface
@@ -11,7 +12,7 @@ interface AnimeRepositoryInterface
 
     public function findByMalId(int $malId): ?Anime;
 
-    public function all(): Collection;
+    public function paginate(?string $statusFilter = null, int $perPage = 8): LengthAwarePaginator;
 
     public function watching(): Collection;
 
