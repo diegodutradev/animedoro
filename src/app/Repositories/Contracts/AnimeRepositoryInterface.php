@@ -12,7 +12,7 @@ interface AnimeRepositoryInterface
 
     public function findByMalId(int $malId): ?Anime;
 
-    public function paginate(?string $statusFilter = null, int $perPage = 8): LengthAwarePaginator;
+    public function paginate(?string $statusFilter = null, int $perPage = 6): LengthAwarePaginator;
 
     public function availableToWatch(): Collection;
 

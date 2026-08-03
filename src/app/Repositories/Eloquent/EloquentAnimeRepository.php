@@ -19,7 +19,7 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
         return Anime::where('mal_id', $malId)->first();
     }
 
-    public function paginate(?string $statusFilter = null, int $perPage = 8): LengthAwarePaginator
+    public function paginate(?string $statusFilter = null, int $perPage = 6): LengthAwarePaginator
     {
         return Anime::when($statusFilter, fn ($query) => $query->where('status', $statusFilter))
             ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
