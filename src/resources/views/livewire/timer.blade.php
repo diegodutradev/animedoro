@@ -74,10 +74,10 @@
                         <div>
                             <label class="block text-sm text-paper/60 mb-1.5">Anime</label>
                             <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
-                                           focus:border-reward-glow/50 transition-colors">
-                                <option value="">Selecione...</option>
+                                        focus:border-reward-glow/50 transition-colors [color-scheme:dark]">
+                                <option value="" class="bg-ink text-paper">Selecione...</option>
                                 @foreach ($trackedAnimes as $anime)
-                                    <option value="{{ $anime->id }}">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>
+                                    <option value="{{ $anime->id }}" class="bg-ink text-paper">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>
                                 @endforeach
                             </select>
                             @error('selectedAnimeId') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror

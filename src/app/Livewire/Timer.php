@@ -47,7 +47,7 @@ class Timer extends Component
 
         if (! $check['eligible']) {
             session()->flash('notice', $check['reason'] === 'all_completed'
-                ? 'Você completou todos os episódios da sua lista! Adicione um anime novo antes de focar.'
+                ? 'Você não tem nenhum anime disponível na sua lista! Adicione um novo ou reative algum antes de focar.'
                 : 'Você precisa adicionar pelo menos um anime antes de começar a focar.');
             session()->flash('notice_type', 'warning');
 
@@ -158,7 +158,7 @@ class Timer extends Component
     {
         return view('livewire.timer', [
             'trackedAnimes' => $this->status === 'awaiting_reward'
-                ? $animes->watching()
+                ? $animes->availableToWatch()
                 : collect(),
         ]);
     }

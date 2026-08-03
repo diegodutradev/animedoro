@@ -105,11 +105,11 @@
                         </div>
 
                         <select wire:change="updateStatus({{ $anime->id }}, $event.target.value)"
-                                class="w-full text-xs rounded-lg bg-black/20 border border-white/10 text-paper px-2 py-1.5 focus:border-focus-glow/50 transition-colors">
-                            <option value="watching" @selected($anime->status === 'watching')>Assistindo</option>
-                            <option value="plan_to_watch" @selected($anime->status === 'plan_to_watch')>Pretendo assistir</option>
-                            <option value="completed" @selected($anime->status === 'completed')>Concluído</option>
-                            <option value="dropped" @selected($anime->status === 'dropped')>Abandonado</option>
+                                class="w-full text-xs rounded-lg bg-black/20 border border-white/10 text-paper px-2 py-1.5 focus:border-focus-glow/50 transition-colors [color-scheme:dark]">
+                            <option value="watching" class="bg-ink text-paper" @selected($anime->status === 'watching')>Assistindo</option>
+                            <option value="plan_to_watch" class="bg-ink text-paper" @selected($anime->status === 'plan_to_watch')>Pretendo assistir</option>
+                            <option value="completed" class="bg-ink text-paper" @selected($anime->status === 'completed')>Concluído</option>
+                            <option value="dropped" class="bg-ink text-paper" @selected($anime->status === 'dropped')>Abandonado</option>
                         </select>
 
                         <button

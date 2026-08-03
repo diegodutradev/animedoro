@@ -23,7 +23,7 @@ class SaveAnimeFromSearchUseCase
             'score' => $animeData['score'],
             'studio' => $animeData['studio'] ?? null,
             'release_date' => $animeData['release_date'] ?? null,
-            'status' => Anime::STATUS_WATCHING,
+            'status' => Anime::STATUS_PLAN_TO_WATCH,
         ]);
     }
 }

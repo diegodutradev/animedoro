@@ -25,6 +25,10 @@ class RegisterEpisodeWatchedUseCase
 
         $anime->current_episode = max($anime->current_episode, $episodeNumber);
 
+        if ($anime->current_episode > 0 && $anime->status === Anime::STATUS_PLAN_TO_WATCH) {
+            $anime->status = Anime::STATUS_WATCHING;
+        }
+
         if ($anime->total_episodes && $anime->current_episode >= $anime->total_episodes) {
             $anime->status = Anime::STATUS_COMPLETED;
         }

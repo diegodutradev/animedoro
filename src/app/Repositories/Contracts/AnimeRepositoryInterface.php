@@ -14,7 +14,7 @@ interface AnimeRepositoryInterface
 
     public function paginate(?string $statusFilter = null, int $perPage = 8): LengthAwarePaginator;
 
-    public function watching(): Collection;
+    public function availableToWatch(): Collection;
 
     public function create(array $data): Anime;
 

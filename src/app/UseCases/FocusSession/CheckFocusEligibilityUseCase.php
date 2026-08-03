@@ -16,7 +16,7 @@ class CheckFocusEligibilityUseCase
      */
     public function execute(): array
     {
-        if ($this->animes->watching()->isNotEmpty()) {
+        if ($this->animes->availableToWatch()->isNotEmpty()) {
             return ['eligible' => true, 'reason' => null];
         }
 

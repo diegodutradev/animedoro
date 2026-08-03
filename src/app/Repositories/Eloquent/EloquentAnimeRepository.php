@@ -27,9 +27,12 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
             ->paginate($perPage);
     }
 
-    public function watching(): Collection
+    public function availableToWatch(): Collection
     {
-        return Anime::where('status', Anime::STATUS_WATCHING)->orderBy('title')->get();
+        return Anime::whereIn('status', [Anime::STATUS_WATCHING, Anime::STATUS_PLAN_TO_WATCH])
+            ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch')")
+            ->orderBy('title')
+            ->get();
     }
 
     public function create(array $data): Anime

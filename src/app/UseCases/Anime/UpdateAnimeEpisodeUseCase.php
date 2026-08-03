@@ -27,11 +27,18 @@ class UpdateAnimeEpisodeUseCase
         }
 
         $anime->current_episode = $episode;
-        $anime->previous_episode = null; // edição manual invalida qualquer "desfazer" pendente
+        $anime->previous_episode = null;
 
-        // Editar pra baixo do total enquanto está "concluído" não faz sentido — volta pra assistindo.
+        // Editar pra baixo do total enquanto está "concluído" não faz sentido — sai desse estado.
         if ($anime->status === Anime::STATUS_COMPLETED && $anime->total_episodes && $episode < $anime->total_episodes) {
             $anime->status = Anime::STATUS_WATCHING;
+        }
+
+        // "Pretendo assistir" só faz sentido com 0 episódios — mantém os dois sincronizados.
+        if ($episode > 0 && $anime->status === Anime::STATUS_PLAN_TO_WATCH) {
+            $anime->status = Anime::STATUS_WATCHING;
+        } elseif ($episode === 0 && $anime->status === Anime::STATUS_WATCHING) {
+            $anime->status = Anime::STATUS_PLAN_TO_WATCH;
         }
 
         $this->animes->save($anime);
