@@ -34,22 +34,22 @@
         </div>
     </div>
 
-   <h3 class="text-sm font-semibold text-paper/60 mb-3 uppercase tracking-wide">Histórico recente</h3>
+  <h3 class="text-sm font-semibold text-paper/60 mb-3 uppercase tracking-wide">Histórico recente</h3>
 
     @if ($recentSessions->isEmpty())
         <p class="text-paper/40">Nenhuma sessão registrada ainda.</p>
     @else
         <div class="space-y-2">
             @foreach ($recentSessions as $session)
-                <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-4 text-sm
+                <div class="flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-xl p-4 text-sm
                             transition-all duration-200 hover:bg-white/10 hover:-translate-y-0.5">
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
                         @if ($session->anime && $session->anime->image_url)
-                            <img src="{{ $session->anime->image_url }}" class="w-8 h-11 object-cover rounded">
+                            <img src="{{ $session->anime->image_url }}" class="w-8 h-11 object-cover rounded shrink-0">
                         @endif
-                        <div>
+                        <div class="min-w-0">
                             <p class="font-timer font-semibold">{{ $session->durationInMinutes() }} min focados</p>
-                            <p class="text-paper/50">
+                            <p class="text-paper/50 truncate">
                                 {{ $session->started_at->format('d/m') }} ·
                                 @if ($session->anime)
                                     {{ $session->anime->title }} — ep. {{ $session->episode_watched }}

@@ -1,19 +1,19 @@
-<div x-data="animedoroTimer()" x-init="init()">
+<div x-data="animedoroTimer()" x-init="init()" class="flex flex-col items-center justify-center min-h-[70vh] sm:block sm:min-h-0">
     <x-confirm-modal />
 
     @if ($status === 'idle')
-        <div wire:key="timer-idle" class="text-center py-16">
-            <div class="relative w-72 h-72 mx-auto">
-                <svg class="w-72 h-72 -rotate-90" viewBox="0 0 200 200">
+        <div wire:key="timer-idle" class="text-center py-10 sm:py-16">
+            <div class="relative w-56 h-56 sm:w-72 sm:h-72 mx-auto">
+                <svg class="w-56 h-56 sm:w-72 sm:h-72 -rotate-90" viewBox="0 0 200 200">
                     <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" class="stroke-white/10" />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <p class="font-timer text-5xl font-bold tabular-nums text-paper/30">{{ sprintf('%02d:00', $plannedMinutes) }}</p>
+                    <p class="font-timer text-4xl sm:text-5xl font-bold tabular-nums text-paper/30">{{ sprintf('%02d:00', $plannedMinutes) }}</p>
                     <p class="text-paper/40 text-sm mt-2">pronto pra focar</p>
                 </div>
             </div>
 
-            <p class="text-paper/50 mt-8 mb-6 max-w-xs mx-auto">
+            <p class="text-paper/50 mt-8 mb-6 max-w-xs mx-auto px-4">
                 {{ $plannedMinutes }} minutos de foco — no final, um episódio de anime te espera.
             </p>
 
@@ -24,9 +24,9 @@
             </button>
         </div>
     @elseif ($status === 'in_progress')
-        <div wire:key="timer-in-progress" class="text-center py-16">
-            <div class="relative w-72 h-72 mx-auto">
-                <svg class="w-72 h-72 -rotate-90" viewBox="0 0 200 200">
+        <div wire:key="timer-in-progress" class="text-center py-10 sm:py-16">
+            <div class="relative w-56 h-56 sm:w-72 sm:h-72 mx-auto">
+                <svg class="w-56 h-56 sm:w-72 sm:h-72 -rotate-90" viewBox="0 0 200 200">
                     <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" class="stroke-white/10" />
                     <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" stroke-linecap="round"
                             class="{{ $isPaused ? 'stroke-white/30' : 'stroke-focus-glow' }}"
@@ -35,7 +35,7 @@
                             style="transition: stroke-dashoffset 1s linear, stroke 500ms ease;" />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <p class="font-timer text-5xl font-bold tabular-nums" x-text="display"></p>
+                    <p class="font-timer text-4xl sm:text-5xl font-bold tabular-nums" x-text="display"></p>
                     <p class="text-paper/50 text-sm mt-2">{{ $isPaused ? 'foco pausado' : 'foco em andamento' }}</p>
                 </div>
             </div>
@@ -62,8 +62,8 @@
         <div wire:key="timer-awaiting-reward"
              class="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
              x-transition.opacity>
-            <div x-transition class="bg-reward-deep border border-reward-glow/30 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
-                <p class="font-display text-3xl font-bold mb-2">🎉 Hora do anime!</p>
+            <div x-transition class="bg-reward-deep border border-reward-glow/30 rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl max-h-[85vh] overflow-y-auto">
+                <p class="font-display text-2xl sm:text-3xl font-bold mb-2">🎉 Hora do anime!</p>
                 <p class="text-paper/60 mb-8">Qual episódio você vai assistir?</p>
 
                 @if ($trackedAnimes->isEmpty())
@@ -74,7 +74,7 @@
                         <div>
                             <label class="block text-sm text-paper/60 mb-1.5">Anime</label>
                             <select wire:model.live="selectedAnimeId" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
-                                        focus:border-reward-glow/50 transition-colors [color-scheme:dark]">
+                                           focus:border-reward-glow/50 transition-colors [color-scheme:dark]">
                                 <option value="" class="bg-ink text-paper">Selecione...</option>
                                 @foreach ($trackedAnimes as $anime)
                                     <option value="{{ $anime->id }}" class="bg-ink text-paper">{{ $anime->title }} (ep. {{ $anime->current_episode }}/{{ $anime->total_episodes ?? '?' }})</option>

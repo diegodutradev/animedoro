@@ -41,15 +41,15 @@
         'bg-reward-deep': $store.theme.state === 'reward',
       }"
       class="text-paper min-h-screen transition-colors duration-700 ease-in-out">
-    <div class="max-w-2xl mx-auto px-4 py-10">
-        <header class="mb-10 flex items-center justify-between">
-            <h1 class="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
-                <span class="text-3xl">🍥</span> Animedoro
+    <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10">
+        <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">🍥</span> Animedoro
             </h1>
-            <nav class="flex gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-sm">
-                <a href="/" class="px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
-                <a href="/animes" class="px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
-                <a href="/dashboard" class="px-4 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
+            <nav class="flex gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:text-sm">
+                <a href="/" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
+                <a href="/animes" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
+                <a href="/dashboard" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
             </nav>
         </header>
 
@@ -64,7 +64,7 @@
             toasts.push({ id, message: $event.detail.message, type: $event.detail.type || 'info' });
             setTimeout(() => toasts = toasts.filter(t => t.id !== id), 3500);
          "
-         class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 w-full max-w-xs">
+         class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 flex flex-col gap-2 sm:w-full sm:max-w-xs">
         <template x-for="toast in toasts" :key="toast.id">
             <div x-show="true"
                  x-transition:enter="transition ease-out duration-300"
