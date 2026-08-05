@@ -22,6 +22,31 @@
                            transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
                 Iniciar foco
             </button>
+
+            <div class="mt-8" x-data="{ themeOpen: false }">
+                <button @click="themeOpen = !themeOpen" class="text-sm text-paper/40 hover:text-paper/70 transition-colors inline-flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h10a2 2 0 002-2v-4a2 2 0 00-2-2h-2.5" />
+                    </svg>
+                    Mudar tema
+                </button>
+                <div x-show="themeOpen" x-cloak @click.outside="themeOpen = false" x-transition
+                     class="mt-2 inline-flex flex-wrap justify-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2">
+                    <button @click="applyTheme('yugen'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:#8B7FFF"></span> Yūgen
+                    </button>
+                    <button @click="applyTheme('sakura'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:#E8A0C4"></span> Sakura
+                    </button>
+                    <button @click="applyTheme('ronin'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:#FF4757"></span> Ronin
+                    </button>
+                    <button @click="applyTheme('aurora'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:#4FD1E8"></span> Aurora
+                    </button>
+                </div>
+            </div>
+
         </div>
     @elseif ($status === 'in_progress')
         <div wire:key="timer-in-progress" class="text-center py-10 sm:py-16">
@@ -83,10 +108,20 @@
                             @error('selectedAnimeId') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
                         </div>
 
+                        @php $selectedAnimeDetails = $trackedAnimes->firstWhere('id', $selectedAnimeId); @endphp
                         <div>
                             <label class="block text-sm text-paper/60 mb-1.5">Episódio assistido</label>
-                            <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
-                                          focus:border-reward-glow/50 transition-colors">
+                            @if ($selectedAnimeDetails && $selectedAnimeDetails->total_episodes)
+                                <select wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                            focus:border-reward-glow/50 transition-colors [color-scheme:dark]">
+                                    @for ($i = 1; $i <= $selectedAnimeDetails->total_episodes; $i++)
+                                        <option value="{{ $i }}" class="bg-ink text-paper">{{ $i }}</option>
+                                    @endfor
+                                </select>
+                            @else
+                                <input type="number" min="1" wire:model="episodeNumber" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5
+                                            focus:border-reward-glow/50 transition-colors">
+                            @endif
                             <p class="text-xs text-paper/40 mt-1">Sugerido com base no seu progresso — ajuste se precisar.</p>
                             @error('episodeNumber') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
                         </div>

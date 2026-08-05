@@ -107,13 +107,21 @@
                                 <p class="font-semibold text-sm truncate">{{ $anime->title }}</p>
                                 <div class="flex items-center gap-1 text-xs text-paper/50 mt-1" @click.stop>
                                     <span>Ep.</span>
-                                    <input type="number" min="0"
-                                           wire:key="episode-input-mobile-{{ $anime->id }}-{{ $anime->current_episode }}"
-                                           @if ($anime->total_episodes) max="{{ $anime->total_episodes }}" @endif
-                                           value="{{ $anime->current_episode }}"
-                                           wire:change="updateEpisode({{ $anime->id }}, $event.target.value)"
-                                           class="w-10 rounded bg-black/20 border border-white/10 text-paper text-center px-1 py-0.5 focus:border-focus-glow/50 transition-colors text-xs">
-                                    <span>/ {{ $anime->total_episodes ?? '?' }}</span>
+                                    @if ($anime->total_episodes)
+                                        <select wire:key="episode-select-mobile-{{ $anime->id }}-{{ $anime->current_episode }}"
+                                                wire:change="updateEpisode({{ $anime->id }}, $event.target.value)"
+                                                class="w-14 rounded bg-black/20 border border-white/10 text-paper text-center px-1 py-0.5 focus:border-focus-glow/50 transition-colors text-xs [color-scheme:dark]">
+                                            @for ($i = 0; $i <= $anime->total_episodes; $i++)
+                                                <option value="{{ $i }}" class="bg-ink text-paper" @selected($anime->current_episode === $i)>{{ $i }}</option>
+                                            @endfor
+                                        </select>
+                                    @else
+                                        <input type="number" min="0"
+                                            wire:key="episode-input-mobile-{{ $anime->id }}-{{ $anime->current_episode }}"
+                                            value="{{ $anime->current_episode }}"
+                                            wire:change="updateEpisode({{ $anime->id }}, $event.target.value)"
+                                            class="w-10 rounded bg-black/20 border border-white/10 text-paper text-center px-1 py-0.5 focus:border-focus-glow/50 transition-colors text-xs">
+                                    @endif
                                 </div>
                             </div>
 
