@@ -21,6 +21,11 @@ services:
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       LOG_CHANNEL: stderr
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM_ADDRESS: "noreply@animedoro.test"
+      MAIL_FROM_NAME: Animedoro
     depends_on:
       mysql:
         condition: service_healthy
@@ -57,6 +62,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - animedoro
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: animedoro_mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
     networks:
       - animedoro
 

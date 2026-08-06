@@ -6,22 +6,24 @@ use App\Models\Anime;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class EloquentAnimeRepository implements AnimeRepositoryInterface
 {
     public function find(int $id): ?Anime
     {
-        return Anime::find($id);
+        return Anime::where('user_id', Auth::id())->find($id);
     }
 
     public function findByMalId(int $malId): ?Anime
     {
-        return Anime::where('mal_id', $malId)->first();
+        return Anime::where('user_id', Auth::id())->where('mal_id', $malId)->first();
     }
 
     public function paginate(?string $statusFilter = null, int $perPage = 6): LengthAwarePaginator
     {
-        return Anime::when($statusFilter, fn ($query) => $query->where('status', $statusFilter))
+        return Anime::where('user_id', Auth::id())
+            ->when($statusFilter, fn ($query) => $query->where('status', $statusFilter))
             ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
             ->orderBy('title')
             ->paginate($perPage);
@@ -29,7 +31,8 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function availableToWatch(): Collection
     {
-        return Anime::whereIn('status', [Anime::STATUS_WATCHING, Anime::STATUS_PLAN_TO_WATCH])
+        return Anime::where('user_id', Auth::id())
+            ->whereIn('status', [Anime::STATUS_WATCHING, Anime::STATUS_PLAN_TO_WATCH])
             ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch')")
             ->orderBy('title')
             ->get();
@@ -37,7 +40,7 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function create(array $data): Anime
     {
-        return Anime::create($data);
+        return Anime::create([...$data, 'user_id' => Auth::id()]);
     }
 
     public function save(Anime $anime): bool
@@ -47,7 +50,10 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime
     {
-        $anime = Anime::withTrashed()->where('mal_id', $malId)->first();
+        $anime = Anime::withTrashed()
+            ->where('user_id', Auth::id())
+            ->where('mal_id', $malId)
+            ->first();
 
         if ($anime) {
             if ($anime->trashed()) {
@@ -57,26 +63,26 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
             return $anime;
         }
 
-        return Anime::create(array_merge($attributes, ['mal_id' => $malId]));
+        return Anime::create([...$attributes, 'mal_id' => $malId, 'user_id' => Auth::id()]);
     }
 
     public function completedCount(): int
     {
-        return Anime::withTrashed()->where('status', Anime::STATUS_COMPLETED)->count();
+        return Anime::withTrashed()->where('user_id', Auth::id())->where('status', Anime::STATUS_COMPLETED)->count();
     }
 
     public function existingMalIds(array $malIds): array
     {
-        return Anime::whereIn('mal_id', $malIds)->pluck('mal_id')->all();
+        return Anime::where('user_id', Auth::id())->whereIn('mal_id', $malIds)->pluck('mal_id')->all();
     }
 
     public function delete(int $id): void
     {
-        Anime::where('id', $id)->delete();
+        Anime::where('user_id', Auth::id())->where('id', $id)->delete();
     }
 
     public function hasAny(): bool
     {
-        return Anime::exists();
+        return Anime::where('user_id', Auth::id())->exists();
     }
 }
