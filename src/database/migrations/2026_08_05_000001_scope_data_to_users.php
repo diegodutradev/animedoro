@@ -2,22 +2,12 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        // Os dados que já existiam (de antes da autenticação existir) passam
-        // a pertencer ao primeiro usuário cadastrado.
-        $firstUserId = DB::table('users')->orderBy('id')->value('id');
-
-        if ($firstUserId) {
-            DB::table('animes')->whereNull('user_id')->update(['user_id' => $firstUserId]);
-            DB::table('focus_sessions')->whereNull('user_id')->update(['user_id' => $firstUserId]);
-        }
-
         Schema::table('animes', function (Blueprint $table) {
             $table->dropUnique(['mal_id']);
             $table->unique(['user_id', 'mal_id']);

@@ -11,9 +11,14 @@
       class="text-paper min-h-screen transition-colors duration-700 ease-in-out">
     <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10">
         <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
-            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
-                <span class="text-2xl sm:text-3xl">🍥</span> Animedoro
-            </h1>
+            <div class="text-center sm:text-left">
+                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center justify-center sm:justify-start gap-2">
+                    <span class="text-2xl sm:text-3xl">🍥</span> Animedoro
+                </h1>
+                @auth
+                    <p class="text-xs text-paper/40 mt-0.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
+                @endauth
+            </div>
             <nav class="flex gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:text-sm">
                 <a href="/" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
                 <a href="/animes" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
