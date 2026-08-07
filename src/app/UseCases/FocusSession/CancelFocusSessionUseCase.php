@@ -21,7 +21,7 @@ class CancelFocusSessionUseCase
         // Se foi cancelada com o timer ainda pausado, fecha essa última pausa
         // antes de contabilizar — senão esse trecho final entraria como foco.
         if ($session && $session->paused_at) {
-            $totalPausedSeconds += $session->paused_at->diffInSeconds(now());
+            $totalPausedSeconds += (int) $session->paused_at->diffInSeconds(now());
         }
 
         $this->focusSessions->update($sessionId, [

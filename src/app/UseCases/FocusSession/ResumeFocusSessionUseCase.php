@@ -19,7 +19,7 @@ class ResumeFocusSessionUseCase
             return $session->total_paused_seconds ?? 0;
         }
 
-        $newTotal = $session->total_paused_seconds + $session->paused_at->diffInSeconds(now());
+        $newTotal = $session->total_paused_seconds + (int) $session->paused_at->diffInSeconds(now());
 
         $this->focusSessions->update($sessionId, [
             'paused_at' => null,
