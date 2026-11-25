@@ -38,6 +38,15 @@ class Timer extends Component
             $this->totalPausedSeconds = $active->total_paused_seconds;
             $this->isPaused = (bool) $active->paused_at;
             $this->pausedAt = $active->paused_at?->toIso8601String();
+            return;
+        }
+
+        $pending = $focusSessions->mostRecentUnclaimedCompletion();
+
+        if ($pending) {
+            $this->sessionId = $pending->id;
+            $this->status = 'awaiting_reward';
+            $this->suggestReward($focusSessions);
         }
     }
 

@@ -75,4 +75,14 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
     {
         return FocusSession::where('user_id', Auth::id())->where('status', FocusSession::STATUS_CANCELLED)->count();
     }
+
+    public function mostRecentUnclaimedCompletion(): ?FocusSession
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('status', FocusSession::STATUS_COMPLETED)
+            ->whereNull('anime_id')
+            ->where('ended_at', '>=', now()->subHours(6))
+            ->latest('ended_at')
+            ->first();
+    }
 }

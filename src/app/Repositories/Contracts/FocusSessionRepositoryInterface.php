@@ -26,4 +26,6 @@ interface FocusSessionRepositoryInterface
     public function completedSessionsCount(): int;
 
     public function cancelledSessionsCount(): int;
+
+    public function mostRecentUnclaimedCompletion(): ?FocusSession;
 }
