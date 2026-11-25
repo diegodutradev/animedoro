@@ -1,132 +1,261 @@
+<div align="center">
+
 # 🍥 Animedoro
 
-Um app de produtividade local que combina a técnica Pomodoro com recompensa de anime: você foca por 60 minutos e, ao concluir, ganha o direito de assistir e registrar um episódio de algum anime da sua lista.
+**Produtividade gamificada com arquitetura em camadas: foque por 60 minutos e desbloqueie o próximo episódio do seu anime.**
 
-Construído como projeto de estudo/portfólio, com foco em demonstrar arquitetura em camadas, testes automatizados e integração resiliente com API externa.
+[![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
+[![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com/)
+[![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=for-the-badge&logo=livewire&logoColor=white)](https://livewire.laravel.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Tests](https://img.shields.io/badge/Tests-Unit_%26_Feature-2EA44F?style=for-the-badge&logo=checkmarx&logoColor=white)](#testes)
 
-## Sumário
+[Sobre](#-sobre-o-projeto) • [Preview](#-preview) • [Arquitetura](#-arquitetura) • [Decisões Técnicas](#-decisões-técnicas) • [Como Rodar](#-como-rodar) • [Testes](#-testes)
 
-- [Stack](#stack)
-- [Como rodar](#como-rodar)
-- [Funcionalidades](#funcionalidades)
-- [Arquitetura](#arquitetura)
-- [Estrutura de pastas](#estrutura-de-pastas)
-- [Testes](#testes)
-- [Decisões técnicas](#decisões-técnicas)
-- [Roadmap](#roadmap)
+</div>
 
-## Stack
+---
 
-- **Backend:** Laravel 13 / PHP 8.3
-- **Frontend:** Livewire 3 + Alpine.js + Tailwind CSS (via CDN, sem etapa de build)
-- **Banco de dados:** MySQL 8.4
-- **Infraestrutura:** Docker Compose (PHP-FPM + Nginx + MySQL)
-- **API externa:** [AniList GraphQL API](https://anilist.co/graphiql) — catálogo de animes
-- **Testes:** PHPUnit + Mockery
+## 🎯 Sobre o Projeto
 
-Sem autenticação por enquanto — é um app de uso individual e local. O banco já foi modelado prevendo multiusuário futuro (colunas `user_id` reservadas, sem FK ainda).
+O **Animedoro** une a técnica Pomodoro a um sistema de recompensa real: cada bloco concluído de 60 minutos libera o registro do próximo episódio da sua lista pessoal de animes.
 
-## Como rodar
+Mais do que um app funcional, este projeto foi construído como **vitrine de engenharia de software**, aplicando:
+- **Separação estrita de responsabilidades** (`Livewire Controller → UseCase → Repository`).
+- **Inversão de dependência** que permitiu trocar o provedor de API externa (Jikan → AniList GraphQL) alterando apenas um binding no container.
+- **Consistência de estado no servidor**, impedindo manipulação de tempo no client-side.
+- **Suíte de testes automatizados** cobrindo regras de negócio isoladas, mocks de HTTP e fluxos Livewire ponta a ponta.
 
-Pré-requisito: Docker e Docker Compose instalados.
+---
+
+## 📸 Preview
+
+> **💡 Dica ao inserir as imagens:** Capture telas com os diferentes temas (**Yūgen**, **Sakura**, **Ronin**, **Aurora**) para mostrar o sistema de variáveis CSS em ação.
+
+<div align="center">
+  <img src="docs/screenshots/timer-focus.png" alt="Tela Principal - Timer em Foco" width="85%" />
+  <br />
+  <em>Tela principal durante uma sessão de foco (Tema Yūgen)</em>
+</div>
+
+<br />
+
+| Modal de Recompensa | Biblioteca Pessoal | Dashboard de Métricas |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/reward-modal.png" alt="Modal de Recompensa" width="280"/> | <img src="docs/screenshots/library.png" alt="Biblioteca de Animes" width="280"/> | <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="280"/> |
+
+---
+
+## 🛠 Stack Tecnológica
+
+| Camada | Tecnologias |
+| :--- | :--- |
+| **Backend** | PHP 8.3, Laravel 13 |
+| **Frontend** | Livewire 3, Alpine.js, Tailwind CSS (via CDN, zero build step) |
+| **Banco de Dados** | MySQL 8.4 |
+| **API Externa** | [AniList GraphQL API](https://docs.anilist.co) |
+| **Infraestrutura** | Docker Compose (PHP-FPM, Nginx, MySQL, Mailpit) |
+| **Qualidade & Testes** | PHPUnit, Mockery, `Http::fake()`, `Livewire::test()`, SQLite in-memory |
+
+---
+
+## ✨ Principais Funcionalidades
+
+### ⏱ Timer de Foco Resiliente
+- **Pausa persistida no banco:** Armazena `paused_at` e `total_paused_seconds`. O prazo real é calculado no servidor (`started_at + planned_minutes + total_paused_seconds`), garantindo precisão mesmo após refresh ou fechamento do navegador.
+- **Contabilização parcial:** Cancelar uma sessão registra o tempo efetivamente focado (descontando pausas). Cancelar com o timer pausado fecha a pausa em aberto antes de contabilizar.
+- **Feedback nativo:** Contagem regressiva no título da aba, anel de progresso SVG e alerta sonoro via **Web Audio API** (sem dependência de arquivos `.mp3`).
+- **Trava de elegibilidade:** Bloqueia o início do foco caso o usuário não tenha animes na fila (`Pretendo assistir` ou `Assistindo`), exibindo aviso e direcionando para `/animes`.
+
+### 🎬 Ciclo de Recompensa & Catálogo Inteligente
+- **Sugestão automática:** Ao concluir o timer, um modal sugere o último anime assistido (`episódio atual + 1`), permitindo troca rápida. O episódio é escolhido em um `<select>` limitado ao total de episódios (ou campo numérico quando o total é desconhecido).
+- **Pendência persistente:** Caso o usuário saia antes de vincular a recompensa, ela reaparece ao retornar ao app dentro de uma janela de 6 horas.
+- **Busca otimizada na AniList:** Mínimo de 3 caracteres, debounce de `700ms`, cache de resultados bem-sucedidos e metadados (sinopse, estúdio, data de lançamento, nota, capa) persistidos localmente para abertura instantânea do modal de detalhes.
+- **Máquina de estados de progresso:** O status do anime (`Pretendo assistir` → `Assistindo` → `Concluído`) transita automaticamente conforme os episódios avançam ou regridem, com suporte a *undo* em conclusões manuais e retorno para `Assistindo` ao reduzir um episódio abaixo do total.
+- **Soft Delete inteligente:** Remover um anime preserva o histórico e as métricas no Dashboard e restaura o progresso exato caso seja readicionado.
+
+### 🎨 Experiência Visual, Dashboard & Segurança
+- **4 Temas dinâmicos sem reload:** **Yūgen** (padrão), **Sakura**, **Ronin** e **Aurora** aplicados em tempo real via CSS Custom Properties e persistidos em `localStorage`.
+- **Ambientes contextuais:** A paleta de fundo reage ao estado atual (Repouso, Foco ou Recompensa), com toasts, modais de confirmação e layouts responsivos (cards horizontais no mobile e verticais no desktop).
+- **Dashboard:** Exibe tempo total de foco, episódios assistidos, animes concluídos (incluindo removidos) e taxa de conclusão de sessões, além de histórico paginado com duração, data e anime vinculado.
+- **Multi-tenancy & Verificação:** Isolamento total de dados por usuário e acesso protegido por verificação de e-mail obrigatória (testável localmente via Mailpit).
+
+---
+
+## 🏛 Arquitetura
+
+O sistema segue uma arquitetura em camadas inspirada em **Clean Architecture**, mantendo o domínio desacoplado do framework e de serviços externos:
+
+```text
+┌─────────────────────┐     ┌─────────────────────┐     ┌───────────────────────────┐
+│ Componente Livewire │ ──▶ │       UseCase       │ ──▶ │   Repository (Contract)   │
+│    (Orquestração)   │     │ (Regra de Negócio)  │     │        (Interface)        │
+└─────────────────────┘     └─────────────────────┘     └─────────────┬─────────────┘
+                                                                      │
+                                                        ┌─────────────┴─────────────┐
+                                                        ▼                           ▼
+                                            ┌───────────────────────┐   ┌───────────────────────┐
+                                            │  Eloquent Repository  │   │  AniList API Service  │
+                                            │       (MySQL)         │   │       (GraphQL)       │
+                                            └───────────────────────┘   └───────────────────────┘
+```
+
+- **Livewire como Controller/ViewModel:** Recebe ações da UI (`wire:click="pause"`), injeta o `UseCase` correspondente no método, delega a execução e gerencia o estado reativo da view em `render()` — sem acessar Eloquent diretamente. O roteamento permanece em `routes/web.php` (com closures para ações pontuais de auth/verificação/logout).
+- **Segregação Leitura/Escrita:** Leituras simples vão direto ao `Repository`; qualquer mutação ou regra de negócio passa obrigatoriamente por um `UseCase` dedicado.
+- **Isolamento na camada de dados:** Os repositórios Eloquent aplicam o escopo de `Auth::id()` internamente. Quando o suporte multi-usuário foi introduzido, nenhuma assinatura de interface ou `UseCase` precisou ser alterada.
+
+<details>
+<summary><strong>📂 Ver estrutura completa de pastas</strong></summary>
+
+```text
+animedoro/
+├── docker-compose.yml
+├── README.md
+├── docker/
+│   ├── php/                    # Dockerfile (PHP-FPM 8.3) + entrypoint.sh (bootstrap automático)
+│   └── nginx/default.conf
+└── src/
+    ├── app/
+    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Login, Register
+    │   ├── UseCases/
+    │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, CheckFocusEligibility
+    │   │   ├── Anime/          # Search, SaveAnimeFromSearch, UpdateAnimeStatus, UpdateAnimeEpisode, Remove
+    │   │   └── Dashboard/      # GetDashboardMetrics
+    │   ├── Repositories/
+    │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface
+    │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository
+    │   │   ├── AniList/        # AniListAnimeApiRepository (provedor ativo)
+    │   │   └── Jikan/          # JikanAnimeApiRepository (legado, sem binding)
+    │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, tratamento de erro), JikanApiService (legado)
+    │   ├── Models/             # Anime, FocusSession, User
+    │   └── Providers/          # AppServiceProvider, RepositoryServiceProvider
+    ├── database/
+    │   ├── migrations/
+    │   └── factories/          # AnimeFactory
+    ├── resources/views/
+    │   ├── components/         # layout, guest-layout, confirm-modal
+    │   ├── partials/head.blade.php
+    │   └── livewire/
+    ├── routes/web.php
+    └── tests/
+        ├── Unit/{UseCases,Services}/
+        └── Feature/{Livewire}/
+```
+</details>
+
+<details>
+<summary><strong>🗄️ Ver modelo de dados e rotas principais</strong></summary>
+
+### Tabelas Principais
+
+- **`animes`**: `user_id` (FK `users`, cascade), `mal_id` (`unique(user_id, mal_id)`), metadados locais (`title`, `title_english`, `image_url`, `synopsis`, `studio`, `release_date`, `score`), `total_episodes` (`null` quando desconhecido), `current_episode`, `previous_episode`, `status` (`plan_to_watch`, `watching`, `completed`, `dropped`), `deleted_at` (soft delete).
+- **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`.
+
+> **Fórmula de Tempo Focado:** $\sum \max(0, (\text{ended\_at} - \text{started\_at}) - \text{total\_paused\_seconds})$ sobre sessões concluídas e canceladas.
+
+### Rotas
+
+| Rota | Acesso / Middleware | Descrição |
+| :--- | :--- | :--- |
+| `GET /login`, `/register` | Visitante (`guest`) | Telas de entrada |
+| `POST /logout` | Autenticado | Encerra a sessão |
+| `GET /email/verify` | Autenticado | Aviso e reenvio de confirmação de e-mail |
+| `GET /email/verify/{id}/{hash}` | Autenticado + link assinado | Confirma o e-mail |
+| `POST /email/verification-notification` | Autenticado (limite 6/min) | Reenvia o link de verificação |
+| `GET /` | `auth` + `verified` | Timer de foco |
+| `GET /animes` | `auth` + `verified` | Busca na AniList e biblioteca pessoal |
+| `GET /dashboard` | `auth` + `verified` | Métricas e histórico de sessões |
+
+*(O Livewire registra internamente a rota que recebe as ações dos componentes.)*
+
+</details>
+
+---
+
+## 🧠 Decisões Técnicas (Engineering Trade-offs)
+
+- **Migração de API sem impacto no domínio:** O projeto iniciou usando a API REST da Jikan, que sofria com instabilidades (`504 Gateway Timeout` intermitentes). A migração para **AniList GraphQL** exigiu apenas criar `AniListAnimeApiRepository` e alterar um binding no `RepositoryServiceProvider`.
+- **Alpine.js para o tick do relógio:** Evitado `wire:poll` a cada segundo para não gerar uma requisição por segundo; o servidor é acionado apenas nas transições reais (`start`, `pause`, `resume`, `complete`, `cancel`).
+- **Sincronização de estado reativo no Livewire:** Uso de `wire:key` dinâmico e `$wire.$watch` para evitar que o morph do DOM deixe componentes Alpine desatualizados ou sobrescreva valores de inputs vindos do servidor.
+- **Prevenção de memory leaks no frontend:** Todo `setInterval` registrado no Alpine possui hook `$cleanup()`, evitando "timers zumbis" escrevendo no título da aba após trocas de estado.
+- **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
+- **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
+- **Variáveis CSS e flash messages:** Cores usam `rgb(var(--color-x) / <alpha-value>)` alteradas via Alpine sem reload (com Tailwind via CDN aceito como trade-off de simplicidade no ambiente local). Mensagens flash entre redirects disparam o toast em `alpine:initialized`.
+
+---
+
+## 🚀 Como Rodar Localmente
+
+**Pré-requisitos:** Docker e Docker Compose instalados.
 
 ```bash
+# 1. Clone o repositório
+git clone https://github.com/seu-usuario/animedoro.git
+cd animedoro
+
+# 2. Suba os containers (o entrypoint configura Laravel, .env, chave e migrations automaticamente)
 docker-compose up --build
 ```
 
-Na primeira subida, o container `app` faz sozinho: cria o projeto Laravel, instala as dependências (incluindo o Livewire), gera a `APP_KEY`, espera o MySQL responder e roda as migrations. Não precisa de nenhum passo manual.
+Na primeira subida, o container `app` executa o `entrypoint.sh` automaticamente: cria o projeto Laravel e instala o Livewire em diretório temporário sem sobrescrever arquivos do projeto, roda `composer install`, gera `.env` e `APP_KEY`, aguarda o MySQL e executa as migrations. Nas execuções seguintes, basta `docker-compose up` (use `--build` apenas se o `Dockerfile` mudar).
 
-Acesse em **http://localhost:8000**.
+| Serviço | Endereço | Credenciais / Detalhes |
+| :--- | :--- | :--- |
+| **Aplicação Web** | http://localhost:8000 | Redireciona para `/login`; crie sua conta em **Cadastre-se** |
+| **Mailpit (E-mails)** | http://localhost:8025 | Acesse para clicar no link de verificação de conta |
+| **MySQL** | `localhost:3306` | Usuário/senha: `animedoro` |
 
-Nas próximas vezes, basta `docker-compose up` (sem `--build`, a menos que o `Dockerfile` tenha mudado).
+### Comandos Úteis
 
-## Funcionalidades
+```bash
+docker-compose exec app php artisan test            # Executa toda a suíte de testes
+docker-compose exec app php artisan migrate:fresh   # Recria o banco do zero (apaga dados)
+docker-compose exec app php artisan tinker          # Abre o console interativo
+docker-compose logs -f app                          # Acompanha os logs do Laravel
+```
 
-**Timer de foco**
-- Bloco de 60 minutos com iniciar / pausar / retomar / cancelar
-- Pausa é persistida no banco (não é só um estado do navegador) — o tempo pausado é descontado corretamente do prazo, mesmo que você dê refresh ou feche o navegador no meio de uma pausa
-- Sessões canceladas contam o tempo parcial já focado nas métricas (menos o tempo em pausa)
-- Som e contagem regressiva no título da aba ao concluir
+---
 
-**Catálogo pessoal de animes**
-- Busca via AniList (estúdio, sinopse, capa, data de lançamento, episódios)
-- Ao adicionar, entra como "Pretendo assistir"; vira "Assistindo" automaticamente assim que o episódio atual sai de zero (seja pelo fluxo do timer ou edição manual), e "Concluído" ao bater o total de episódios
-- Remoção é reversível "por baixo dos panos" (soft delete): se você remover e adicionar de novo o mesmo anime depois, o progresso volta de onde parou
-- Filtro por status, paginação, modal de detalhes por anime
+## 🧪 Testes
 
-**Hora do anime**
-- Ao completar um bloco de foco, abre um modal sugerindo automaticamente o próximo episódio do último anime que você assistiu, com opção de trocar o anime ou o número
-- Bloqueia o início de um novo foco se não houver nenhum anime "assistindo" ou "pretendo assistir" na lista, te redirecionando pra adicionar um
-
-**Dashboard**
-- Tempo total de foco, episódios assistidos, animes concluídos, taxa de conclusão de sessões
-- Histórico paginado, mostrando a duração de cada sessão (não o horário)
-
-**Visual**
-- 4 temas de cores trocáveis em tempo real (Yūgen, Sakura, Ronin, Aurora), persistidos no navegador
-- Totalmente responsivo (mobile e desktop têm layouts próprios onde faz sentido, ex: cards da biblioteca de animes)
-
-## Arquitetura
-
-O projeto segue uma arquitetura em camadas — **Controller (Livewire) → UseCase → Repository** — em vez do padrão "Eloquent direto" mais comum em apps Laravel pequenos.
-
-Livewire Component → UseCase → Repository (interface) → Eloquent / API externa
-(orquestra) (regra de negócio) (contrato) (implementação real)
-
-- **`app/Livewire`** faz o papel de Controller: recebe a ação do usuário, chama o UseCase certo, expõe o estado pra view. Não fala com Eloquent diretamente em nenhum lugar.
-- **`app/UseCases`** contém a regra de negócio, uma classe por operação (`StartFocusSessionUseCase`, `RegisterEpisodeWatchedUseCase` etc.). Cada UseCase depende só de interfaces de Repository, nunca de uma implementação concreta.
-- **`app/Repositories/Contracts`** define as interfaces. **`app/Repositories/Eloquent`** e **`app/Repositories/AniList`** são as implementações reais — uma fala com o MySQL, a outra com uma API externa, mas ambas atrás do mesmo tipo de contrato.
-- **`app/Providers/RepositoryServiceProvider`** liga cada interface à sua implementação no container do Laravel.
-
-Essa separação já provou valor concreto no projeto duas vezes: (1) trocar de provedor de dados de anime (Jikan → AniList) foi só criar uma nova implementação da mesma interface e mudar um binding — nenhum UseCase ou componente mudou; (2) os testes de UseCase rodam mockando a interface do Repository, sem precisar de banco de dados.
-
-## Estrutura de pastas
-
-animedoro/
-├── docker-compose.yml
-├── docker/
-│ ├── php/ # imagem PHP-FPM 8.3 + script de bootstrap
-│ └── nginx/ # config do servidor web
-└── src/ # projeto Laravel
-├── app/
-│ ├── Livewire/ # "Controllers": Timer, AnimeSearch, AnimeLibrary, Dashboard
-│ ├── UseCases/ # regra de negócio, organizada por domínio
-│ │ ├── FocusSession/
-│ │ ├── Anime/
-│ │ └── Dashboard/
-│ ├── Repositories/
-│ │ ├── Contracts/ # interfaces
-│ │ ├── Eloquent/ # implementação MySQL
-│ │ └── AniList/ # implementação da API externa
-│ ├── Services/ # detalhe de implementação HTTP (AniListApiService)
-│ ├── Models/ # Anime, FocusSession — hoje só dados + relações
-│ └── Providers/
-├── database/migrations/
-├── resources/views/
-│ ├── components/ # layout.blade.php, confirm-modal.blade.php
-│ └── livewire/ # uma view por componente
-├── routes/web.php
-└── tests/Unit/
-├── UseCases/
-└── Services/
-
-## Testes
+A suíte roda isoladamente em **SQLite em memória**, sem afetar o banco MySQL de desenvolvimento:
 
 ```bash
 docker-compose exec app php artisan test
 ```
 
-A abordagem principal é testar os UseCases isolados, mockando as interfaces de Repository — nenhuma regra de negócio depende de banco de dados real pra ser testada. Exemplo notável: `JikanApiServiceTest` usa `Http::fake()` pra simular respostas de sucesso, erro 504 e falha de conexão, provando que o tratamento de erro funciona independente da API externa estar de pé ou não no momento do teste.
+| Camada | Ferramentas | Escopo Coberto |
+| :--- | :--- | :--- |
+| **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio), transições de status e episódio, busca, elegibilidade e dashboard. |
+| **Unit / Services** | `Http::fake()` | `AniListApiService` (e legado `JikanApiService`): sucesso, erro HTTP e falha de conexão sem acessar a internet. |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, restauração de anime removido, isolamento entre usuários, acesso à home e verificação de e-mail com link assinado. |
+| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Register` e `Login`. |
 
-## Decisões técnicas
+Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação e asserções estritas com `Mockery::on()`.
 
-- **Tailwind via CDN, sem build:** menos peças móveis pra dar problema (sem Node, sem Vite, sem cache de build quebrando entre ambientes) — trade-off aceitável pra um app pessoal.
-- **AniList em vez de Jikan:** a Jikan é um proxy não-oficial que faz scraping ao vivo do MyAnimeList — quando o MAL tem instabilidade, ela propaga o erro. A AniList mantém banco próprio, então não fica refém da disponibilidade de terceiros.
-- **Soft delete em vez de hard delete pra animes:** remover um anime não pode apagar histórico de foco nem métricas já contabilizadas, e precisa ser reversível preservando o progresso — soft delete resolve isso sem duplicar lógica.
-- **Timer roda no Alpine, não no Livewire:** um `wire:poll` a cada segundo geraria uma requisição ao servidor por segundo. A contagem regressiva é 100% client-side; o servidor só é consultado nas transições reais de estado (iniciar, pausar, completar).
-- **Temas via variáveis CSS:** trocar cor em tempo real sem reload exige que a cor seja uma CSS custom property que o Tailwind referencia, não um valor fixo gerado uma vez no carregamento da página.
+> **Destaque:** A comparação estrita em `Mockery::on()` durante os testes revelou na prática um bug sutil em que `diffInSeconds()` retornava `float` em vez de `int`.
 
-## Roadmap
+---
 
-- [ ] Autenticação + métricas por usuário
-- [ ] Mais cobertura de testes (Livewire components via `Livewire::test()`)
+## ⚠️ Limitações Conhecidas
+
+O projeto foi desenhado para uso local. Antes de um deploy em produção, é necessário revisar:
+
+- Credenciais do MySQL e `APP_DEBUG=true` estão fixos no `docker-compose.yml`.
+- `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh` por conveniência de desenvolvimento.
+- Envio de e-mails utiliza Mailpit; em produção exige um provedor SMTP real.
+- Tailwind via CDN não faz purge de CSS; o ideal para produção é migrar para Vite.
+- Sessão, cache e fila utilizam drivers de arquivo e síncrono.
+- Não há recuperação de senha nem tela de configurações da conta.
+- Duração de foco fixa em 60 minutos.
+- Arquivos da API legada da Jikan permanecem no repositório sem uso.
+
+---
+
+## 🗺 Roadmap & Próximos Passos
+
+- [ ] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
+- [ ] **Build de Produção:** Migrar assets para Vite, configurar SMTP real, variáveis de ambiente seguras e HTTPS.
+- [ ] **Customização & Conta:** Duração de foco configurável, recuperação de senha e tela de conta.
+- [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary`, `AnimeSearch` e `Dashboard`.
+- [ ] **Limpeza:** Remover o código legado da Jikan.
