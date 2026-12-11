@@ -12,15 +12,29 @@ use App\UseCases\FocusSession\ResumeFocusSessionUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
 use App\UseCases\FocusSession\CheckFocusEligibilityUseCase;
 use Livewire\Component;
+use Livewire\Attributes\Locked;
 
 class Timer extends Component
 {
+    #[Locked]
     public ?int $sessionId = null;
+
+    #[Locked]
     public string $status = 'idle'; // idle | in_progress | awaiting_reward
+
+    #[Locked]
     public ?string $startedAt = null;
+    
+    #[Locked]
     public int $plannedMinutes = 60;
+
+    #[Locked]
     public int $totalPausedSeconds = 0;
+
+    #[Locked]
     public bool $isPaused = false;
+
+    #[Locked]
     public ?string $pausedAt = null;
 
     public ?int $selectedAnimeId = null;
@@ -52,7 +66,7 @@ class Timer extends Component
 
     public function start(StartFocusSessionUseCase $useCase, CheckFocusEligibilityUseCase $eligibility)
     {
-        $check = $eligibility->execute();
+            $check = $eligibility->execute();
 
         if (! $check['eligible']) {
             session()->flash('notice', $check['reason'] === 'all_completed'
@@ -63,11 +77,12 @@ class Timer extends Component
             return $this->redirect('/animes');
         }
 
-        $session = $useCase->execute($this->plannedMinutes);
+        $session = $useCase->execute();
 
         $this->sessionId = $session->id;
         $this->status = 'in_progress';
         $this->startedAt = $session->started_at->toIso8601String();
+        $this->plannedMinutes = $session->planned_minutes; // <-- aqui!
         $this->totalPausedSeconds = 0;
         $this->isPaused = false;
         $this->pausedAt = null;

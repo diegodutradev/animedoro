@@ -11,8 +11,10 @@ use Tests\TestCase;
 
 class StartFocusSessionUseCaseTest extends TestCase
 {
-    public function test_it_creates_a_session_with_the_given_planned_minutes(): void
+    public function test_it_creates_a_session_with_the_configured_planned_minutes(): void
     {
+        config(['focus.duration_minutes' => 60]);
+
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
 
         $repository->shouldReceive('findActive')
@@ -32,7 +34,8 @@ class StartFocusSessionUseCaseTest extends TestCase
             ]));
 
         $useCase = new StartFocusSessionUseCase($repository);
-        $session = $useCase->execute(60);
+
+        $session = $useCase->execute();
 
         $this->assertSame(60, $session->planned_minutes);
     }
@@ -57,7 +60,7 @@ class StartFocusSessionUseCaseTest extends TestCase
             'Você já possui uma sessão de foco ativa.'
         );
 
-        $useCase->execute(60);
+        $useCase->execute();
     }
 
     public function test_it_does_not_create_a_session_when_another_is_paused(): void
@@ -81,6 +84,6 @@ class StartFocusSessionUseCaseTest extends TestCase
             'Você já possui uma sessão de foco ativa.'
         );
 
-        $useCase->execute(60);
+        $useCase->execute();
     }
 }
