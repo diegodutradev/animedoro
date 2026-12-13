@@ -2,10 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\DomainRuleViolation;
+use App\Models\Anime;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\UseCases\Anime\RemoveAnimeUseCase;
 use App\UseCases\Anime\UpdateAnimeEpisodeUseCase;
 use App\UseCases\Anime\UpdateAnimeStatusUseCase;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -31,7 +35,20 @@ class AnimeLibrary extends Component
 
     public function updateStatus(int $animeId, string $status, UpdateAnimeStatusUseCase $useCase): void
     {
-        $useCase->execute($animeId, $status);
+        // A ação pública pode ser chamada fora do <select>; nunca confie no valor.
+        Validator::make(
+            ['status' => $status],
+            ['status' => ['required', Rule::in(Anime::STATUSES)]],
+        )->validate();
+
+        try {
+            $useCase->execute($animeId, $status);
+        } catch (DomainRuleViolation $exception) {
+            $this->addError('status', $exception->getMessage());
+
+            return;
+        }
+
         $this->dispatch('toast', message: 'Status atualizado.');
     }
 

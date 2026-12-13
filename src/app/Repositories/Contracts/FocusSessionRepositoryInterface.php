@@ -14,6 +14,12 @@ interface FocusSessionRepositoryInterface
 
     public function create(array $data): FocusSession;
 
+    /**
+     * Cria a sessão apenas se o usuário não tiver outra em andamento.
+     * A verificação e a escrita acontecem na mesma transação, com lock.
+     */
+    public function createIfNoActive(array $data): ?FocusSession;
+
     public function markPaused(int $id, CarbonInterface $pausedAt): bool;
 
     public function markResumed(int $id, int $totalPausedSeconds): bool;

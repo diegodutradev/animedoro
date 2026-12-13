@@ -14,12 +14,6 @@ class StartFocusSessionUseCase
 
     public function execute(): FocusSession
     {
-        if ($this->focusSessions->findActive()) {
-            throw new DomainRuleViolation(
-                'Você já possui uma sessão de foco ativa.'
-            );
-        }
-
         $plannedMinutes = config('focus.duration_minutes', 60);
 
         if ($plannedMinutes < 1) {
@@ -28,10 +22,20 @@ class StartFocusSessionUseCase
             );
         }
 
-        return $this->focusSessions->create([
+        // A checagem de sessão ativa e a criação são atômicas no repositório:
+        // duas requisições concorrentes não podem criar duas sessões.
+        $session = $this->focusSessions->createIfNoActive([
             'started_at' => now(),
             'planned_minutes' => $plannedMinutes,
             'status' => FocusSession::STATUS_IN_PROGRESS,
         ]);
+
+        if (! $session) {
+            throw new DomainRuleViolation(
+                'Você já possui uma sessão de foco ativa.'
+            );
+        }
+
+        return $session;
     }
 }

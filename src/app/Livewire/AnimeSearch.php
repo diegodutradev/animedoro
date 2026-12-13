@@ -2,13 +2,17 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\DomainRuleViolation;
 use App\UseCases\Anime\SaveAnimeFromSearchUseCase;
 use App\UseCases\Anime\SearchAnimeUseCase;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class AnimeSearch extends Component
 {
     public string $query = '';
+
+    #[Locked]
     public array $results = [];
 
     public function updatedQuery(SearchAnimeUseCase $useCase): void
@@ -18,18 +22,23 @@ class AnimeSearch extends Component
 
     public function save(int $malId, SaveAnimeFromSearchUseCase $useCase): void
     {
-        $data = collect($this->results)->firstWhere('mal_id', $malId);
-
-        if (! $data) {
+        if ($malId < 1) {
             return;
         }
 
-        $anime = $useCase->execute($data);
+        try {
+            $anime = $useCase->execute($malId);
+        } catch (DomainRuleViolation $exception) {
+            $this->dispatch('toast', message: $exception->getMessage(), type: 'warning');
+
+            return;
+        }
 
         $this->results = collect($this->results)->map(function (array $result) use ($malId) {
-            if ($result['mal_id'] === $malId) {
+            if ((int) ($result['mal_id'] ?? 0) === $malId) {
                 $result['already_added'] = true;
             }
+
             return $result;
         })->all();
 

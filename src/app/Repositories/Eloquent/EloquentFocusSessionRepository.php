@@ -6,7 +6,9 @@ use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 {
@@ -26,6 +28,36 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
     public function create(array $data): FocusSession
     {
         return FocusSession::create([...$data, 'user_id' => Auth::id()]);
+    }
+
+    public function createIfNoActive(array $data): ?FocusSession
+    {
+        $userId = Auth::id();
+
+        if ($userId === null) {
+            return null;
+        }
+
+        try {
+            return DB::transaction(function () use ($data, $userId) {
+                // O lock na linha do usuário serializa dois "start" concorrentes.
+                DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+
+                $hasActive = FocusSession::where('user_id', $userId)
+                    ->where('status', FocusSession::STATUS_IN_PROGRESS)
+                    ->exists();
+
+                if ($hasActive) {
+                    return null;
+                }
+
+                return FocusSession::create([...$data, 'user_id' => $userId]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // O índice único (user_id, active_slot) é a última barreira caso
+            // duas transações ainda tentem criar a sessão ao mesmo tempo.
+            return null;
+        }
     }
 
     public function markPaused(int $id, CarbonInterface $pausedAt): bool

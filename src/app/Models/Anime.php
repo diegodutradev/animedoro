@@ -12,9 +12,19 @@ class Anime extends Model
     use HasFactory, SoftDeletes;
 
     public const STATUS_WATCHING = 'watching';
+
     public const STATUS_COMPLETED = 'completed';
+
     public const STATUS_DROPPED = 'dropped';
+
     public const STATUS_PLAN_TO_WATCH = 'plan_to_watch';
+
+    public const STATUSES = [
+        self::STATUS_WATCHING,
+        self::STATUS_PLAN_TO_WATCH,
+        self::STATUS_COMPLETED,
+        self::STATUS_DROPPED,
+    ];
 
     protected $fillable = [
         'mal_id',

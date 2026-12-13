@@ -17,11 +17,7 @@ class StartFocusSessionUseCaseTest extends TestCase
 
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
 
-        $repository->shouldReceive('findActive')
-            ->once()
-            ->andReturnNull();
-
-        $repository->shouldReceive('create')
+        $repository->shouldReceive('createIfNoActive')
             ->once()
             ->with(Mockery::on(function (array $data) {
                 return $data['planned_minutes'] === 60
@@ -40,18 +36,13 @@ class StartFocusSessionUseCaseTest extends TestCase
         $this->assertSame(60, $session->planned_minutes);
     }
 
-    public function test_it_does_not_create_a_session_when_another_is_active(): void
+    public function test_it_does_not_create_a_session_when_the_repository_finds_an_active_one(): void
     {
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
 
-        $activeSession = new FocusSession;
-        $activeSession->status = FocusSession::STATUS_IN_PROGRESS;
-
-        $repository->shouldReceive('findActive')
+        $repository->shouldReceive('createIfNoActive')
             ->once()
-            ->andReturn($activeSession);
-
-        $repository->shouldNotReceive('create');
+            ->andReturnNull();
 
         $useCase = new StartFocusSessionUseCase($repository);
 
@@ -63,25 +54,18 @@ class StartFocusSessionUseCaseTest extends TestCase
         $useCase->execute();
     }
 
-    public function test_it_does_not_create_a_session_when_another_is_paused(): void
+    public function test_an_invalid_duration_is_rejected_before_touching_the_repository(): void
     {
+        config(['focus.duration_minutes' => 0]);
+
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
-
-        $pausedSession = new FocusSession;
-        $pausedSession->status = FocusSession::STATUS_IN_PROGRESS;
-        $pausedSession->paused_at = now();
-
-        $repository->shouldReceive('findActive')
-            ->once()
-            ->andReturn($pausedSession);
-
-        $repository->shouldNotReceive('create');
+        $repository->shouldNotReceive('createIfNoActive');
 
         $useCase = new StartFocusSessionUseCase($repository);
 
         $this->expectException(DomainRuleViolation::class);
         $this->expectExceptionMessage(
-            'Você já possui uma sessão de foco ativa.'
+            'A duração da sessão deve ser maior que zero.'
         );
 
         $useCase->execute();

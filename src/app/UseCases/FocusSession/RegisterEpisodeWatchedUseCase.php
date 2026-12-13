@@ -2,6 +2,7 @@
 
 namespace App\UseCases\FocusSession;
 
+use App\Domain\AnimeStatusTransitions;
 use App\Exceptions\DomainRuleViolation;
 use App\Models\Anime;
 use App\Models\FocusSession;
@@ -70,15 +71,12 @@ class RegisterEpisodeWatchedUseCase
                 );
             }
 
-            $anime->current_episode = max($anime->current_episode, $episodeNumber);
-
-            if ($anime->current_episode > 0 && $anime->status === Anime::STATUS_PLAN_TO_WATCH) {
-                $anime->status = Anime::STATUS_WATCHING;
-            }
-
-            if ($anime->total_episodes && $anime->current_episode >= $anime->total_episodes) {
-                $anime->status = Anime::STATUS_COMPLETED;
-            }
+            // A regra de status/progresso fica centralizada para que a recompensa
+            // e a edição manual convirjam para o mesmo estado final.
+            AnimeStatusTransitions::applyEpisodeProgress(
+                $anime,
+                max($anime->current_episode, $episodeNumber),
+            );
 
             $this->animes->save($anime);
         });

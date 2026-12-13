@@ -48,7 +48,8 @@ npm run build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - O container `app` não inclui Node; o build de frontend deve rodar no host ou em um container Node separado.
-- O baseline do Pint ainda falha em arquivos legados (principalmente line endings). Rode Pint nos arquivos alterados; uma normalização global deve ser feita em um commit separado.
+- O baseline do Pint está normalizado (`pint --test` passa em 95 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ---
 
@@ -70,7 +71,8 @@ RepositoryInterface
 | Camada | Onde | Responsabilidade |
 |---|---|---|
 | Entrada | `src/app/Livewire` | Estado da UI, validação de formulário, orquestração |
-| Regras | `src/app/UseCases` | Invariantes, transações, decisões de negócio |
+| Regras | `src/app/UseCases` + `src/app/Domain` | Invariantes, transições, transações, decisões de negócio |
+| DTOs | `src/app/DTO` | Validação/normalização de dados externos antes da persistência |
 | Contratos | `src/app/Repositories/Contracts` | Interfaces de persistência/API |
 | Persistência | `src/app/Repositories/Eloquent` | Consultas escopadas por usuário |
 | API externa | `src/app/Repositories/AniList` + `Services` | Busca de animes |
@@ -193,9 +195,9 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 ### P1 — Curto prazo
 
-- [ ] **M1 — `AnimeSearch::$results` adulterável.** Adicionar `#[Locked]`, reconsultar a API no servidor por `mal_id`, validar campos e criar DTO. Teste com `$wire.set('results', ...)`.
-- [ ] **M2 — Corridas.** `start` pode criar duas sessões ativas; `firstOrCreateByMalId` pode estourar unique. Usar transação/lock, constraint de sessão ativa e `createOrFirst`/tratamento de unique.
-- [ ] **M3 — Status de anime arbitrário.** Validar `Rule::in`, centralizar transições e impedir estados impossíveis. Teste de status inválido e transições proibidas.
+- [x] **M1 — `AnimeSearch::$results` adulterável.** Corrigido em 13/12/2026: `$results` recebeu `#[Locked]`; `save()` envia apenas o `mal_id` e `SaveAnimeFromSearchUseCase` reconsulta a API via `findByMalId()`. O DTO `App\DTO\AnimeSearchResult` valida/normaliza `mal_id`, título, total de episódios, nota, capa e tamanhos de coluna antes de persistir. Testes: `$wire.set('results')` bloqueado, array vazio/adulterado, API sem confirmação e campos inválidos.
+- [x] **M2 — Corridas.** Corrigido em 13/12/2026: `createIfNoActive()` roda em transação com `SELECT ... FOR UPDATE` na linha do usuário; migration adiciona coluna gerada `active_slot` e índice único `(user_id, active_slot)`, com limpeza prévia de sessões duplicadas. `firstOrCreateByMalId()` usa `createOrFirst()` e restaura soft deleted. Testes: segundo start, sessão pausada, constraint no banco, sessões encerradas e corrida simulada com `DB::listen`.
+- [x] **M3 — Status de anime arbitrário.** Corrigido em 13/12/2026: `Anime::STATUSES`, validação `Rule::in` no Livewire e domínio `App\Domain\AnimeStatusTransitions` centralizando invariantes de status/progresso. Conclusão manual, edição de episódio e recompensa usam as mesmas regras. Testes: status inválido, ownership, `plan_to_watch` zerando progresso, limite de episódios e conclusão automática.
 - [ ] **M4 — `Resume` com sessão nula e exceções 500.** Corrigir null deref, tipar `?int` e criar exceções de domínio tratadas. Teste de sessão nula/deletada.
 - [ ] **M5 — `user_id` nullable sem backfill.** Backfill em migration, tornar `NOT NULL`, impedir repositório sem contexto de usuário.
 - [ ] **M8 — Métricas superestimadas.** Gravar `ended_at` no deadline para sessões concluídas ou armazenar `focused_seconds` limitado. Teste de sessão concluída horas depois.
@@ -203,7 +205,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 ### P2 — Médio prazo
 
-- [ ] **M6 — Testes e CI.** Escolher SQLite `:memory:` ou MySQL de CI; guard para qualquer driver; pipeline com testes, Pint, `composer audit` e build.
+- [x] **M6 — Testes e CI.** Corrigido em 13/12/2026: workflow `.github/workflows/ci.yml` com MySQL 8.4, PHP 8.3, `composer install`, `pint --test`, `composer audit`, `php artisan test` e job de frontend com Node 22 + `npm ci`/`npm run build`. Baseline do Pint normalizado (`95 arquivos`) e `src/package-lock.json` adicionado.
 - [ ] **M7 — Assets/CSP.** Migrar para Vite, remover CDN, auto-hospedar fontes, adicionar headers de segurança.
 - [ ] **M9 — Busca externa.** Throttle por usuário/IP, timeout/backoff, remover Jikan legado.
 - [ ] **M11 — Portabilidade/índices.** Substituir `FIELD`/`TIMESTAMPDIFF` por alternativas portáveis ou documentar MySQL; adicionar índices compostos.
@@ -244,7 +246,7 @@ Antes de considerar uma tarefa concluída:
 - [ ] O fluxo foi testado para o usuário dono e para outro usuário.
 - [ ] Testes de regressão foram adicionados/atualizados.
 - [ ] `php artisan test` passa.
-- [ ] Pint passa nos arquivos alterados (o baseline legado ainda tem arquivos fora do padrão).
+- [ ] Pint passa (`pint --test`).
 - [ ] Nenhuma credencial/segredo foi commitado.
 - [ ] Migrations novas têm rollback e, se necessário, backfill.
 - [ ] Documentação/README/AGENTS.md foram atualizados quando a decisão mudou.
@@ -258,7 +260,8 @@ Antes de considerar uma tarefa concluída:
 - **`user_id` nullable:** dados antigos podem ficar órfãos; a migration de multiusuário não faz backfill.
 - **SQL MySQL-only:** `FIELD()` e `TIMESTAMPDIFF` impedem portabilidade e testes SQLite.
 - **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
-- **`AnimeSearch`:** não há XSS armazenado comprovado (views escapam), mas há gravação de dados forjados.
+- **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
+- **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
 - **Docker:** compose atual é de desenvolvimento; não usar como base de produção.
 - **Jikan:** serviço legado sem binding; não adicionar novas dependências a ele.
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.

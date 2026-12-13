@@ -65,4 +65,35 @@ class UpdateAnimeEpisodeUseCaseTest extends TestCase
 
         (new UpdateAnimeEpisodeUseCase($animes))->execute(1, 999);
     }
+
+    public function test_reaching_the_total_completes_the_anime_automatically(): void
+    {
+        $anime = new Anime(['current_episode' => 10, 'total_episodes' => 26, 'status' => Anime::STATUS_WATCHING]);
+        $anime->id = 1;
+
+        $animes = Mockery::mock(AnimeRepositoryInterface::class);
+        $animes->shouldReceive('find')->once()->with(1)->andReturn($anime);
+        $animes->shouldReceive('save')->once()->with(Mockery::on(
+            fn (Anime $a) => $a->status === Anime::STATUS_COMPLETED
+                && $a->current_episode === 26
+                && $a->previous_episode === null
+        ));
+
+        (new UpdateAnimeEpisodeUseCase($animes))->execute(1, 26);
+    }
+
+    public function test_an_invalid_negative_episode_is_clamped_to_zero(): void
+    {
+        $anime = new Anime(['current_episode' => 5, 'total_episodes' => 26, 'status' => Anime::STATUS_WATCHING]);
+        $anime->id = 1;
+
+        $animes = Mockery::mock(AnimeRepositoryInterface::class);
+        $animes->shouldReceive('find')->once()->with(1)->andReturn($anime);
+        $animes->shouldReceive('save')->once()->with(Mockery::on(
+            fn (Anime $a) => $a->current_episode === 0
+                && $a->status === Anime::STATUS_PLAN_TO_WATCH
+        ));
+
+        (new UpdateAnimeEpisodeUseCase($animes))->execute(1, -10);
+    }
 }
