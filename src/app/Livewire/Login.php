@@ -23,7 +23,7 @@ class Login extends Component
             return;
         }
 
-        request()->session()->regenerate();
+        session()->regenerate();
 
         $this->redirect('/', navigate: false);
     }
