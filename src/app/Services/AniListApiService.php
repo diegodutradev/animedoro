@@ -53,7 +53,7 @@ class AniListApiService
             return [];
         }
 
-        $cacheKey = 'anilist:search:' . md5($query . $limit);
+        $cacheKey = 'anilist:search:'.md5($query.$limit);
 
         if (Cache::has($cacheKey)) {
             return Cache::get($cacheKey);

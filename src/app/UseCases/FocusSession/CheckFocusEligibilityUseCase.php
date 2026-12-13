@@ -8,8 +8,7 @@ class CheckFocusEligibilityUseCase
 {
     public function __construct(
         private readonly AnimeRepositoryInterface $animes,
-    ) {
-    }
+    ) {}
 
     /**
      * @return array{eligible: bool, reason: ?string} reason é 'no_anime' ou 'all_completed'

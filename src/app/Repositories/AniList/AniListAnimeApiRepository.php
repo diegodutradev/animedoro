@@ -9,8 +9,7 @@ class AniListAnimeApiRepository implements AnimeApiRepositoryInterface
 {
     public function __construct(
         private readonly AniListApiService $aniList,
-    ) {
-    }
+    ) {}
 
     public function search(string $query, int $limit = 10): array
     {

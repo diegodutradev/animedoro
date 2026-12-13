@@ -19,7 +19,7 @@ class JikanApiService
             return [];
         }
 
-        $cacheKey = 'jikan:search:' . md5($query . $limit);
+        $cacheKey = 'jikan:search:'.md5($query.$limit);
 
         if (Cache::has($cacheKey)) {
             return Cache::get($cacheKey);

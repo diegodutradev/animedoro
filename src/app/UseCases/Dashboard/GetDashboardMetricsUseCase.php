@@ -10,8 +10,7 @@ class GetDashboardMetricsUseCase
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
         private readonly AnimeRepositoryInterface $animes,
-    ) {
-    }
+    ) {}
 
     public function execute(): array
     {

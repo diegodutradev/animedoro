@@ -9,8 +9,7 @@ class JikanAnimeApiRepository implements AnimeApiRepositoryInterface
 {
     public function __construct(
         private readonly JikanApiService $jikan,
-    ) {
-    }
+    ) {}
 
     public function search(string $query, int $limit = 10): array
     {

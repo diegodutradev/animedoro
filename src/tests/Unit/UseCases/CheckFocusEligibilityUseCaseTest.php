@@ -23,7 +23,7 @@ class CheckFocusEligibilityUseCaseTest extends TestCase
     public function test_it_reports_no_anime_when_the_library_is_empty(): void
     {
         $animes = Mockery::mock(AnimeRepositoryInterface::class);
-        $animes->shouldReceive('availableToWatch')->once()->andReturn(new Collection());
+        $animes->shouldReceive('availableToWatch')->once()->andReturn(new Collection);
         $animes->shouldReceive('hasAny')->once()->andReturn(false);
 
         $result = (new CheckFocusEligibilityUseCase($animes))->execute();
@@ -34,7 +34,7 @@ class CheckFocusEligibilityUseCaseTest extends TestCase
     public function test_it_reports_all_completed_when_nothing_is_available_but_the_library_is_not_empty(): void
     {
         $animes = Mockery::mock(AnimeRepositoryInterface::class);
-        $animes->shouldReceive('availableToWatch')->once()->andReturn(new Collection());
+        $animes->shouldReceive('availableToWatch')->once()->andReturn(new Collection);
         $animes->shouldReceive('hasAny')->once()->andReturn(true);
 
         $result = (new CheckFocusEligibilityUseCase($animes))->execute();

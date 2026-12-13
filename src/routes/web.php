@@ -11,6 +11,7 @@ Route::post('/logout', function () {
     Auth::logout();
     request()->session()->invalidate();
     request()->session()->regenerateToken();
+
     return redirect('/login');
 })->middleware('auth')->name('logout');
 
@@ -20,11 +21,13 @@ Route::get('/email/verify', function () {
 
 Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
     $request->fulfill();
+
     return redirect('/')->with('notice', 'E-mail confirmado! Bem-vindo ao Animedoro.');
 })->middleware(['auth', 'signed'])->name('verification.verify');
 
 Route::post('/email/verification-notification', function () {
     request()->user()->sendEmailVerificationNotification();
+
     return back()->with('notice', 'Link de confirmação reenviado — confere seu e-mail.');
 })->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
