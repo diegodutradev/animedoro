@@ -2,32 +2,35 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Exceptions\DomainRuleViolation;
 use App\Models\Anime;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
+use App\Repositories\Eloquent\Concerns\RequiresAuthenticatedUser;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 
 class EloquentAnimeRepository implements AnimeRepositoryInterface
 {
+    use RequiresAuthenticatedUser;
+
     public function find(int $id): ?Anime
     {
-        return Anime::where('user_id', Auth::id())->find($id);
+        return Anime::where('user_id', $this->userId())->find($id);
     }
 
     public function findForUpdate(int $id): ?Anime
     {
-        return Anime::where('user_id', Auth::id())->lockForUpdate()->find($id);
+        return Anime::where('user_id', $this->userId())->lockForUpdate()->find($id);
     }
 
     public function findByMalId(int $malId): ?Anime
     {
-        return Anime::where('user_id', Auth::id())->where('mal_id', $malId)->first();
+        return Anime::where('user_id', $this->userId())->where('mal_id', $malId)->first();
     }
 
     public function paginate(?string $statusFilter = null, int $perPage = 6): LengthAwarePaginator
     {
-        return Anime::where('user_id', Auth::id())
+        return Anime::where('user_id', $this->userId())
             ->when($statusFilter, fn ($query) => $query->where('status', $statusFilter))
             ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch', 'completed', 'dropped')")
             ->orderBy('title')
@@ -36,7 +39,7 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function availableToWatch(): Collection
     {
-        return Anime::where('user_id', Auth::id())
+        return Anime::where('user_id', $this->userId())
             ->whereIn('status', [Anime::STATUS_WATCHING, Anime::STATUS_PLAN_TO_WATCH])
             ->orderByRaw("FIELD(status, 'watching', 'plan_to_watch')")
             ->orderBy('title')
@@ -45,17 +48,21 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function create(array $data): Anime
     {
-        return Anime::create([...$data, 'user_id' => Auth::id()]);
+        return Anime::create([...$data, 'user_id' => $this->userId()]);
     }
 
     public function save(Anime $anime): bool
     {
+        if ((int) $anime->user_id !== $this->userId()) {
+            throw new DomainRuleViolation('O anime não pertence ao usuário autenticado.');
+        }
+
         return $anime->save();
     }
 
     public function firstOrCreateByMalId(int $malId, array $attributes): Anime
     {
-        $userId = Auth::id();
+        $userId = $this->userId();
 
         $anime = Anime::withTrashed()
             ->where('user_id', $userId)
@@ -89,21 +96,21 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
     public function completedCount(): int
     {
         // Animes removidos não continuam contando como concluídos no dashboard.
-        return Anime::where('user_id', Auth::id())->where('status', Anime::STATUS_COMPLETED)->count();
+        return Anime::where('user_id', $this->userId())->where('status', Anime::STATUS_COMPLETED)->count();
     }
 
     public function existingMalIds(array $malIds): array
     {
-        return Anime::where('user_id', Auth::id())->whereIn('mal_id', $malIds)->pluck('mal_id')->all();
+        return Anime::where('user_id', $this->userId())->whereIn('mal_id', $malIds)->pluck('mal_id')->all();
     }
 
     public function delete(int $id): void
     {
-        Anime::where('user_id', Auth::id())->where('id', $id)->delete();
+        Anime::where('user_id', $this->userId())->where('id', $id)->delete();
     }
 
     public function hasAny(): bool
     {
-        return Anime::where('user_id', Auth::id())->exists();
+        return Anime::where('user_id', $this->userId())->exists();
     }
 }

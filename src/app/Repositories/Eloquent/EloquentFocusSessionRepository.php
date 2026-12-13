@@ -4,22 +4,24 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\Repositories\Eloquent\Concerns\RequiresAuthenticatedUser;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 {
+    use RequiresAuthenticatedUser;
+
     public function find(int $id): ?FocusSession
     {
-        return FocusSession::where('user_id', Auth::id())->find($id);
+        return FocusSession::where('user_id', $this->userId())->find($id);
     }
 
     public function findActive(): ?FocusSession
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('status', FocusSession::STATUS_IN_PROGRESS)
             ->latest('started_at')
             ->first();
@@ -27,16 +29,12 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function create(array $data): FocusSession
     {
-        return FocusSession::create([...$data, 'user_id' => Auth::id()]);
+        return FocusSession::create([...$data, 'user_id' => $this->userId()]);
     }
 
     public function createIfNoActive(array $data): ?FocusSession
     {
-        $userId = Auth::id();
-
-        if ($userId === null) {
-            return null;
-        }
+        $userId = $this->userId();
 
         try {
             return DB::transaction(function () use ($data, $userId) {
@@ -62,7 +60,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function markPaused(int $id, CarbonInterface $pausedAt): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_IN_PROGRESS)
             ->whereNull('paused_at')
@@ -71,7 +69,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function markResumed(int $id, int $totalPausedSeconds): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_IN_PROGRESS)
             ->whereNotNull('paused_at')
@@ -83,7 +81,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function markCancelled(int $id, CarbonInterface $endedAt, int $totalPausedSeconds): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_IN_PROGRESS)
             ->update([
@@ -96,7 +94,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function markCompleted(int $id, CarbonInterface $endedAt): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_IN_PROGRESS)
             ->whereNull('paused_at')
@@ -108,7 +106,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function claimReward(int $id, int $animeId, int $episodeNumber): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_COMPLETED)
             ->whereNotNull('ended_at')
@@ -123,7 +121,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function markRewardSkipped(int $id): bool
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('id', $id)
             ->where('status', FocusSession::STATUS_COMPLETED)
             ->whereNotNull('ended_at')
@@ -136,7 +134,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function paginate(int $perPage = 10): LengthAwarePaginator
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->with('anime')
             ->whereIn('status', [FocusSession::STATUS_COMPLETED, FocusSession::STATUS_CANCELLED])
             ->latest('started_at')
@@ -145,7 +143,7 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function totalFocusMinutes(): int
     {
-        $total = FocusSession::where('user_id', Auth::id())
+        $total = FocusSession::where('user_id', $this->userId())
             ->whereIn('status', [FocusSession::STATUS_COMPLETED, FocusSession::STATUS_CANCELLED])
             ->whereNotNull('ended_at')
             ->selectRaw('SUM(GREATEST(0, TIMESTAMPDIFF(SECOND, started_at, ended_at) - total_paused_seconds)) as total_seconds')
@@ -156,12 +154,12 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function totalEpisodesWatched(): int
     {
-        return FocusSession::where('user_id', Auth::id())->whereNotNull('episode_watched')->count();
+        return FocusSession::where('user_id', $this->userId())->whereNotNull('episode_watched')->count();
     }
 
     public function mostRecentWithAnime(): ?FocusSession
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->with('anime')
             ->whereNotNull('anime_id')
             // A relação usa withTrashed() para preservar o histórico, mas a
@@ -173,17 +171,17 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
 
     public function completedSessionsCount(): int
     {
-        return FocusSession::where('user_id', Auth::id())->where('status', FocusSession::STATUS_COMPLETED)->count();
+        return FocusSession::where('user_id', $this->userId())->where('status', FocusSession::STATUS_COMPLETED)->count();
     }
 
     public function cancelledSessionsCount(): int
     {
-        return FocusSession::where('user_id', Auth::id())->where('status', FocusSession::STATUS_CANCELLED)->count();
+        return FocusSession::where('user_id', $this->userId())->where('status', FocusSession::STATUS_CANCELLED)->count();
     }
 
     public function mostRecentUnclaimedCompletion(): ?FocusSession
     {
-        return FocusSession::where('user_id', Auth::id())
+        return FocusSession::where('user_id', $this->userId())
             ->where('status', FocusSession::STATUS_COMPLETED)
             ->whereNotNull('ended_at')
             ->whereNull('anime_id')
