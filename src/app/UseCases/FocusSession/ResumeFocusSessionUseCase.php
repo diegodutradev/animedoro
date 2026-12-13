@@ -2,29 +2,37 @@
 
 namespace App\UseCases\FocusSession;
 
+use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 
 class ResumeFocusSessionUseCase
 {
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
-    ) {
-    }
+    ) {}
 
     public function execute(int $sessionId): int
     {
         $session = $this->focusSessions->find($sessionId);
 
-        if (! $session || ! $session->paused_at) {
+        if (! $session) {
+            return 0;
+        }
+
+        if ($session->status !== FocusSession::STATUS_IN_PROGRESS || ! $session->paused_at) {
             return $session->total_paused_seconds ?? 0;
         }
 
-        $newTotal = $session->total_paused_seconds + (int) $session->paused_at->diffInSeconds(now());
+        $newTotal = ($session->total_paused_seconds ?? 0)
+            + (int) $session->paused_at->diffInSeconds(now());
 
-        $this->focusSessions->update($sessionId, [
-            'paused_at' => null,
-            'total_paused_seconds' => $newTotal,
-        ]);
+        if (! $this->focusSessions->markResumed($sessionId, $newTotal)) {
+            // Outra requisição já retomou a sessão; devolve o valor persistido
+            // para nunca contar o mesmo intervalo de pausa duas vezes.
+            $fresh = $this->focusSessions->find($sessionId);
+
+            return $fresh?->total_paused_seconds ?? 0;
+        }
 
         return $newTotal;
     }

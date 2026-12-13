@@ -10,6 +10,8 @@ interface AnimeRepositoryInterface
 {
     public function find(int $id): ?Anime;
 
+    public function findForUpdate(int $id): ?Anime;
+
     public function findByMalId(int $malId): ?Anime;
 
     public function paginate(?string $statusFilter = null, int $perPage = 6): LengthAwarePaginator;

@@ -1,0 +1,273 @@
+# AGENTS.md — Animedoro
+
+> Guia operacional para agentes de IA e pessoas desenvolvedoras.
+> Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
+> Última atualização: 13/12/2026.
+
+---
+
+## 1. Visão rápida
+
+- **Produto:** timer de foco (Pomodoro) em que, ao concluir um bloco de 60 minutos, o usuário desbloqueia um episódio de anime.
+- **Stack:** PHP 8.3, Laravel 13, Livewire 3, MySQL 8.4, Tailwind/Vite, Docker Compose.
+- **Código da aplicação:** `src/`
+- **Infra local:** `docker-compose.yml`, `docker/`
+- **Autenticação:** sessão (`web`) + e-mail verificado (`MustVerifyEmail`).
+- **Multiusuário:** todo dado de anime/sessão pertence a um `user_id`.
+
+**Regra de ouro:** nenhuma leitura ou escrita de dados de usuário pode ocorrer sem escopo explícito por `user_id`.
+
+---
+
+## 2. Comandos essenciais
+
+```bash
+# Subir o ambiente local
+docker compose up --build
+
+# Migrations
+docker compose exec app php artisan migrate
+
+# Testes
+docker compose exec app php artisan test
+
+# Formatação
+docker compose exec app ./vendor/bin/pint --test
+
+# Auditoria de dependências
+docker compose exec app composer audit
+
+# Frontend (no host, requer Node)
+npm install
+npm run build
+```
+
+**Atenção:**
+
+- Os testes usam MySQL `animedoro_test` (`src/phpunit.xml`), apesar de o README afirmar SQLite em memória. A documentação está desatualizada.
+- O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
+- Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
+- O container `app` não inclui Node; o build de frontend deve rodar no host ou em um container Node separado.
+- O baseline do Pint ainda falha em arquivos legados (principalmente line endings). Rode Pint nos arquivos alterados; uma normalização global deve ser feita em um commit separado.
+
+---
+
+## 3. Arquitetura
+
+```text
+Blade / Livewire
+      |
+      v
+UseCase (regra de negócio)
+      |
+      v
+RepositoryInterface
+      |
+      +--> Eloquent (MySQL)
+      +--> AniList (HTTP/GraphQL)
+```
+
+| Camada | Onde | Responsabilidade |
+|---|---|---|
+| Entrada | `src/app/Livewire` | Estado da UI, validação de formulário, orquestração |
+| Regras | `src/app/UseCases` | Invariantes, transações, decisões de negócio |
+| Contratos | `src/app/Repositories/Contracts` | Interfaces de persistência/API |
+| Persistência | `src/app/Repositories/Eloquent` | Consultas escopadas por usuário |
+| API externa | `src/app/Repositories/AniList` + `Services` | Busca de animes |
+| Modelos | `src/app/Models` | Casts, fillable, relações |
+| Views | `src/resources/views` | Apresentação; sem regra de negócio |
+
+**Limite importante:** componentes Livewire não devem acessar Eloquent diretamente nem concentrar regras de negócio. Se a regra precisa ser testada isoladamente, ela pertence a um UseCase ou ao domínio.
+
+---
+
+## 4. Invariantes de negócio
+
+Estas são as regras que o app **deve** garantir. Várias ainda não estão implementadas; trate a lista como contrato.
+
+### 4.1 Sessão de foco
+
+- Um usuário pode ter **no máximo uma** sessão `in_progress` por vez.
+- `start` não pode criar sessão se já existir uma ativa (incluindo pausada).
+- `pause` e `resume` só valem para sessão `in_progress` do próprio usuário.
+- `pause` não pode sobrescrever uma pausa já aberta.
+- `complete` só pode ocorrer após `started_at + planned_minutes + total_paused_seconds`.
+- `complete` não pode ocorrer com pausa aberta.
+- `cancel` só vale para sessão `in_progress`; não pode reverter uma sessão `completed`/`cancelled`.
+- `ended_at` é imutável depois de definido.
+- Replays de snapshots Livewire antigos não podem alterar o estado.
+- Toda transição deve ser idempotente e verificar linhas afetadas.
+
+### 4.2 Recompensa (episódio)
+
+Uma sessão só pode ser reivindicada se:
+
+- `status === completed`
+- `ended_at !== null`
+- `anime_id === null` (ainda não reivindicada)
+- `episode_watched === null`
+- pertencer ao usuário autenticado
+- o anime pertencer ao mesmo usuário
+- o episódio estiver entre `1` e `total_episodes` (quando total existir)
+
+A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma condicional e só então avançar o anime. Se o update da sessão não afetar linha, o anime não pode ser alterado.
+
+### 4.3 Anime
+
+- `plan_to_watch` só faz sentido com `current_episode = 0`.
+- `completed` manual deve preservar `previous_episode` para permitir desfazer.
+- Conclusão automática por episódio e conclusão manual devem usar a mesma regra.
+- Episódio nunca pode ultrapassar `total_episodes`.
+- Status só pode ser um dos valores: `watching`, `completed`, `dropped`, `plan_to_watch`.
+
+### 4.4 Métricas
+
+- Tempo focado = tempo real de foco, descontando pausas.
+- Sessão concluída horas depois do deadline não pode contar o tempo ocioso.
+- Sessões canceladas contam apenas o tempo efetivamente decorrido, conforme decisão de produto.
+- Episódios assistidos contam apenas recompensas realmente reivindicadas.
+- Animes removidos (soft delete) não devem aparecer na biblioteca nem quebrar o fluxo de recompensa; a semântica nas métricas precisa ser explícita.
+
+### 4.5 Isolamento entre usuários
+
+- Toda consulta de anime/sessão deve filtrar por `user_id`.
+- Nunca confie em IDs vindos do cliente.
+- Não use `find($id)` global em modelos que pertencem a usuário.
+- `exists:animes,id` deve ser escopado com `where('user_id', Auth::id())`.
+- Testes de escrita cruzada são obrigatórios para qualquer novo fluxo.
+
+---
+
+## 5. Regras de segurança
+
+### 5.1 Livewire
+
+- Propriedades controladas pelo servidor devem usar `#[Locked]` (ex.: `sessionId`, status do timer).
+- **Nunca** use um array público como fonte de verdade para persistência. Caso atual: `AnimeSearch::$results` é público e `save()` confia nele.
+- Ações públicas do Livewire podem ser chamadas fora do fluxo visual; valide estado no servidor, não apenas no Blade.
+- `verified` é reaplicado nas requisições de update do Livewire via `EnsureEmailIsVerified`, registrado como persistent middleware em `AppServiceProvider::boot()`. Não remova esse registro.
+- Toda ação que altera dados deve validar entrada e autoria.
+
+### 5.2 Autenticação e abuso
+
+- Login e registro usam `RateLimiter` (5 tentativas por minuto; login por e-mail+IP, registro por IP). Mantenha o lockout e as mensagens genéricas.
+- Evite revelar se um e-mail existe.
+- `Auth::login`/`Auth::attempt` já regeneram a sessão internamente; não reporte session fixation sem evidência.
+- Reenvio de verificação já tem throttle; mantenha.
+- Não adicione rotas de API sem revisar guarda, tokens e CSRF.
+
+### 5.3 Saída e frontend
+
+- Use `{{ }}`, `x-text` e `@js`. **Nunca** use `{!! !!}` ou `x-html` com dados de usuário/API.
+- Não interpole dados externos em HTML, atributos de evento ou JavaScript sem escape.
+- Prefira Vite e assets locais. O CDN do Tailwind atual não tem SRI/CSP e é um risco de supply chain.
+- Adicione CSP, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors` e `Referrer-Policy`.
+
+### 5.4 Banco e SQL
+
+- Use Eloquent/Query Builder com bindings.
+- Expressões raw existentes (`FIELD`, `TIMESTAMPDIFF`) são strings estáticas e não recebem entrada do usuário; não introduza raw com input.
+- `TIMESTAMPDIFF` e `FIELD` são específicos de MySQL; não prometa suporte SQLite sem tornar as queries portáveis.
+- Adicione constraints/índices em migrations novas; não edite migrations já aplicadas em produção sem plano.
+
+### 5.5 Dependências e infra
+
+- Laravel/Livewire/Pint foram atualizados em 13/12/2026 e `composer audit` está limpo. Rode `composer audit` no CI para manter isso.
+- `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Não reutilize em produção.
+- Nunca commite `.env`, chaves ou credenciais.
+- Em produção: `APP_DEBUG=false`, HTTPS, cookies `Secure`, secrets e usuário não-root.
+
+---
+
+## 6. Backlog priorizado da auditoria
+
+Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de teste de regressão.
+
+### P0 — Bloqueadores (fazer primeiro)
+
+- [x] **H1 — Bypass da recompensa.** Corrigido em 13/12/2026: `RegisterEpisodeWatchedUseCase` valida estado/claim/ownership, roda em transação, usa `findForUpdate` no anime e `claimReward` com update condicional; `Timer::registerEpisode` exige `awaiting_reward` e escopa o anime ao usuário. Testes: in_progress, cancelled, já reivindicada, outro usuário, episódio > total, anime completed e corrida perdida.
+- [x] **H2 — Ciclo de vida sem guardas.** Corrigido em 13/12/2026: transições intencionais no repositório (`markPaused`/`markResumed`/`markCancelled`/`markCompleted`) com update condicional e checagem de linhas afetadas; `ended_at` imutável e completo grava o deadline. Testes: cancelar completed, pause duplo, resume cancelled, segundo cancel e sessão inexistente.
+- [x] **H3 — Sem rate limiting no login/registro.** Corrigido em 13/12/2026: `RateLimiter` com 5 tentativas/minuto (login por e-mail+IP, registro por IP), lockout e mensagens genéricas. Testes de bloqueio em ambos os fluxos.
+- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde.
+- [x] **H5 — `verified` não persiste no Livewire.** Corrigido em 13/12/2026: `EnsureEmailIsVerified` registrado em `AppServiceProvider::boot()` via `Livewire::addPersistentMiddleware(...)`. Teste `POST /livewire/update` com snapshot válido e usuário não verificado retorna 403 sem criar sessão.
+
+### P1 — Curto prazo
+
+- [ ] **M1 — `AnimeSearch::$results` adulterável.** Adicionar `#[Locked]`, reconsultar a API no servidor por `mal_id`, validar campos e criar DTO. Teste com `$wire.set('results', ...)`.
+- [ ] **M2 — Corridas.** `start` pode criar duas sessões ativas; `firstOrCreateByMalId` pode estourar unique. Usar transação/lock, constraint de sessão ativa e `createOrFirst`/tratamento de unique.
+- [ ] **M3 — Status de anime arbitrário.** Validar `Rule::in`, centralizar transições e impedir estados impossíveis. Teste de status inválido e transições proibidas.
+- [ ] **M4 — `Resume` com sessão nula e exceções 500.** Corrigir null deref, tipar `?int` e criar exceções de domínio tratadas. Teste de sessão nula/deletada.
+- [ ] **M5 — `user_id` nullable sem backfill.** Backfill em migration, tornar `NOT NULL`, impedir repositório sem contexto de usuário.
+- [ ] **M8 — Métricas superestimadas.** Gravar `ended_at` no deadline para sessões concluídas ou armazenar `focused_seconds` limitado. Teste de sessão concluída horas depois.
+- [ ] **M10 — Soft delete no reward.** Não sugerir anime removido; persistir `reward_skipped_at`/`claimed_at`; definir semântica de `completedCount`.
+
+### P2 — Médio prazo
+
+- [ ] **M6 — Testes e CI.** Escolher SQLite `:memory:` ou MySQL de CI; guard para qualquer driver; pipeline com testes, Pint, `composer audit` e build.
+- [ ] **M7 — Assets/CSP.** Migrar para Vite, remover CDN, auto-hospedar fontes, adicionar headers de segurança.
+- [ ] **M9 — Busca externa.** Throttle por usuário/IP, timeout/backoff, remover Jikan legado.
+- [ ] **M11 — Portabilidade/índices.** Substituir `FIELD`/`TIMESTAMPDIFF` por alternativas portáveis ou documentar MySQL; adicionar índices compostos.
+- [ ] **M12 — Docker de produção.** Compose separado, `APP_DEBUG=false`, secrets, non-root, portas internas, HTTPS.
+
+### P3 — Backlog
+
+- [ ] Reset de senha.
+- [ ] Audit trail/eventos de domínio.
+- [ ] Observabilidade e logs estruturados.
+- [ ] Revisão de semântica de métricas e soft delete.
+- [ ] Limpeza de código morto e documentação.
+
+---
+
+## 7. Convenções de código
+
+- **PHP 8.3 / Laravel 13 / Livewire 3.** Siga o estilo existente; rode Pint antes de finalizar.
+- **UseCases:** uma responsabilidade, `execute()` claro, dependências por construtor, transações para múltiplas escritas.
+- **Repositórios:** sempre escopados por usuário; prefira métodos intencionais (`markCompleted`, `claimReward`) a `update($id, array $data)` em código novo.
+- **DTOs:** substitua arrays de chave string por objetos validados quando o fluxo crescer.
+- **Exceções:** não use `RuntimeException` genérica para erros de negócio; crie exceções de domínio e trate no Livewire como validação/toast.
+- **Livewire:** `#[Locked]` para estado do servidor; valide tudo; não coloque regra de negócio no componente.
+- **Models:** casts/fillable/relações; sem queries em views.
+- **Migrations:** sempre novas para mudanças; inclua backfill, `NOT NULL` e índices; teste o `down()` quando possível.
+- **Views:** escape sempre; `x-text`/`@js`; sem `{!! !!}`.
+- **Testes:** todo bug corrigido ganha teste de regressão. Use `RefreshDatabase`, factories, `Http::fake()` e `Carbon::setTestNow()`.
+
+---
+
+## 8. Definition of Done
+
+Antes de considerar uma tarefa concluída:
+
+- [ ] A regra de negócio está no UseCase/domínio, não só no Blade/Livewire.
+- [ ] Há validação server-side de todos os inputs.
+- [ ] Operações com múltiplas escritas usam transação.
+- [ ] O fluxo foi testado para o usuário dono e para outro usuário.
+- [ ] Testes de regressão foram adicionados/atualizados.
+- [ ] `php artisan test` passa.
+- [ ] Pint passa nos arquivos alterados (o baseline legado ainda tem arquivos fora do padrão).
+- [ ] Nenhuma credencial/segredo foi commitado.
+- [ ] Migrations novas têm rollback e, se necessário, backfill.
+- [ ] Documentação/README/AGENTS.md foram atualizados quando a decisão mudou.
+
+---
+
+## 9. Armadilhas conhecidas
+
+- **README vs realidade:** o README fala SQLite em memória, mas o PHPUnit usa MySQL `animedoro_test`.
+- **Guard de testes:** `tests/TestCase.php` só bloqueia MySQL; SQLite em arquivo pode ser apagado por `RefreshDatabase`.
+- **`user_id` nullable:** dados antigos podem ficar órfãos; a migration de multiusuário não faz backfill.
+- **SQL MySQL-only:** `FIELD()` e `TIMESTAMPDIFF` impedem portabilidade e testes SQLite.
+- **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
+- **`AnimeSearch`:** não há XSS armazenado comprovado (views escapam), mas há gravação de dados forjados.
+- **Docker:** compose atual é de desenvolvimento; não usar como base de produção.
+- **Jikan:** serviço legado sem binding; não adicionar novas dependências a ele.
+- **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
+
+---
+
+## 10. Como manter este documento
+
+1. Ao corrigir um item do backlog, marque o checkbox e registre a data/PR.
+2. Se uma decisão de produto mudar (ex.: tempo parcial de sessão cancelada), atualize as invariantes.
+3. Não copie a auditoria inteira para cá; mantenha o documento curto e acionável.
+4. Adicione novas armadilhas e comandos conforme o projeto evoluir.

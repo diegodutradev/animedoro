@@ -9,18 +9,17 @@ class CompleteFocusSessionUseCase
 {
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
-    ) {
-    }
+    ) {}
 
     public function execute(int $sessionId): bool
     {
         $session = $this->focusSessions->find($sessionId);
 
-        if (! $session || $session->status !== FocusSession::STATUS_IN_PROGRESS) {
-            return false;
-        }
-
-        if ($session->paused_at) {
+        if (
+            ! $session
+            || $session->status !== FocusSession::STATUS_IN_PROGRESS
+            || $session->paused_at !== null
+        ) {
             return false;
         }
 
@@ -32,11 +31,8 @@ class CompleteFocusSessionUseCase
             return false;
         }
 
-        $this->focusSessions->update($sessionId, [
-            'status' => FocusSession::STATUS_COMPLETED,
-            'ended_at' => now(),
-        ]);
-
-        return true;
+        // Grava o instante em que o foco terminou, não o instante em que o
+        // usuário clicou: sessões concluídas horas depois não inflam métricas.
+        return $this->focusSessions->markCompleted($sessionId, $deadline);
     }
 }

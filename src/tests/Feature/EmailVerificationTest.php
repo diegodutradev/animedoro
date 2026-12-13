@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Anime;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
+use Livewire\Drawer\Utils;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
@@ -33,5 +35,38 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user)->get($url)->assertRedirect('/');
 
         $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_verified_middleware_is_reapplied_to_livewire_update_requests(): void
+    {
+        $verified = User::factory()->create();
+        $unverified = User::factory()->create(['email_verified_at' => null]);
+
+        Anime::factory()->create([
+            'user_id' => $unverified->id,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        $html = $this->actingAs($verified)->get('/')->assertOk()->getContent();
+
+        $snapshot = Utils::extractAttributeDataFromHtml($html, 'wire:snapshot');
+
+        $this->assertNotEmpty($snapshot);
+
+        $this->actingAs($unverified);
+
+        $response = $this->postJson('/livewire/update', [
+            'components' => [[
+                'snapshot' => json_encode($snapshot),
+                'updates' => [],
+                'calls' => [
+                    ['path' => '', 'method' => 'start', 'params' => []],
+                ],
+            ]],
+        ]);
+
+        $response->assertForbidden();
+
+        $this->assertDatabaseCount('focus_sessions', 0);
     }
 }

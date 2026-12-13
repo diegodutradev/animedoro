@@ -4,6 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 
@@ -27,9 +28,64 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
         return FocusSession::create([...$data, 'user_id' => Auth::id()]);
     }
 
-    public function update(int $id, array $data): void
+    public function markPaused(int $id, CarbonInterface $pausedAt): bool
     {
-        FocusSession::where('user_id', Auth::id())->where('id', $id)->update($data);
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_IN_PROGRESS)
+            ->whereNull('paused_at')
+            ->update(['paused_at' => $pausedAt]) > 0;
+    }
+
+    public function markResumed(int $id, int $totalPausedSeconds): bool
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_IN_PROGRESS)
+            ->whereNotNull('paused_at')
+            ->update([
+                'paused_at' => null,
+                'total_paused_seconds' => max(0, $totalPausedSeconds),
+            ]) > 0;
+    }
+
+    public function markCancelled(int $id, CarbonInterface $endedAt, int $totalPausedSeconds): bool
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_IN_PROGRESS)
+            ->update([
+                'status' => FocusSession::STATUS_CANCELLED,
+                'ended_at' => $endedAt,
+                'paused_at' => null,
+                'total_paused_seconds' => max(0, $totalPausedSeconds),
+            ]) > 0;
+    }
+
+    public function markCompleted(int $id, CarbonInterface $endedAt): bool
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_IN_PROGRESS)
+            ->whereNull('paused_at')
+            ->update([
+                'status' => FocusSession::STATUS_COMPLETED,
+                'ended_at' => $endedAt,
+            ]) > 0;
+    }
+
+    public function claimReward(int $id, int $animeId, int $episodeNumber): bool
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_COMPLETED)
+            ->whereNotNull('ended_at')
+            ->whereNull('anime_id')
+            ->whereNull('episode_watched')
+            ->update([
+                'anime_id' => $animeId,
+                'episode_watched' => $episodeNumber,
+            ]) > 0;
     }
 
     public function paginate(int $perPage = 10): LengthAwarePaginator

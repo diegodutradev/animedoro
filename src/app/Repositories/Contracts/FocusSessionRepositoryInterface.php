@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\FocusSession;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface FocusSessionRepositoryInterface
@@ -13,7 +14,15 @@ interface FocusSessionRepositoryInterface
 
     public function create(array $data): FocusSession;
 
-    public function update(int $id, array $data): void;
+    public function markPaused(int $id, CarbonInterface $pausedAt): bool;
+
+    public function markResumed(int $id, int $totalPausedSeconds): bool;
+
+    public function markCancelled(int $id, CarbonInterface $endedAt, int $totalPausedSeconds): bool;
+
+    public function markCompleted(int $id, CarbonInterface $endedAt): bool;
+
+    public function claimReward(int $id, int $animeId, int $episodeNumber): bool;
 
     public function paginate(int $perPage = 10): LengthAwarePaginator;
 

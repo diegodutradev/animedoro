@@ -15,6 +15,11 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
         return Anime::where('user_id', Auth::id())->find($id);
     }
 
+    public function findForUpdate(int $id): ?Anime
+    {
+        return Anime::where('user_id', Auth::id())->lockForUpdate()->find($id);
+    }
+
     public function findByMalId(int $malId): ?Anime
     {
         return Anime::where('user_id', Auth::id())->where('mal_id', $malId)->first();

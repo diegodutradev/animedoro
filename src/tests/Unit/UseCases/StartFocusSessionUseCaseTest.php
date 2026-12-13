@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\UseCases;
 
+use App\Exceptions\DomainRuleViolation;
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
 use Mockery;
-use RuntimeException;
 use Tests\TestCase;
 
 class StartFocusSessionUseCaseTest extends TestCase
@@ -44,7 +44,7 @@ class StartFocusSessionUseCaseTest extends TestCase
     {
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
 
-        $activeSession = new FocusSession();
+        $activeSession = new FocusSession;
         $activeSession->status = FocusSession::STATUS_IN_PROGRESS;
 
         $repository->shouldReceive('findActive')
@@ -55,7 +55,7 @@ class StartFocusSessionUseCaseTest extends TestCase
 
         $useCase = new StartFocusSessionUseCase($repository);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(DomainRuleViolation::class);
         $this->expectExceptionMessage(
             'Você já possui uma sessão de foco ativa.'
         );
@@ -67,7 +67,7 @@ class StartFocusSessionUseCaseTest extends TestCase
     {
         $repository = Mockery::mock(FocusSessionRepositoryInterface::class);
 
-        $pausedSession = new FocusSession();
+        $pausedSession = new FocusSession;
         $pausedSession->status = FocusSession::STATUS_IN_PROGRESS;
         $pausedSession->paused_at = now();
 
@@ -79,7 +79,7 @@ class StartFocusSessionUseCaseTest extends TestCase
 
         $useCase = new StartFocusSessionUseCase($repository);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(DomainRuleViolation::class);
         $this->expectExceptionMessage(
             'Você já possui uma sessão de foco ativa.'
         );

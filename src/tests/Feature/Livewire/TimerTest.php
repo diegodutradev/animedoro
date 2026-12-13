@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Livewire\Timer;
 use App\Models\Anime;
+use App\Models\FocusSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -53,5 +54,186 @@ class TimerTest extends TestCase
             'id' => $sessionId,
             'status' => 'cancelled',
         ]);
+    }
+
+    public function test_registering_an_episode_requires_a_completed_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 0,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        $component = Livewire::test(Timer::class)->call('start');
+        $sessionId = $component->get('sessionId');
+
+        $component
+            ->set('selectedAnimeId', $anime->id)
+            ->set('episodeNumber', 1)
+            ->call('registerEpisode')
+            ->assertHasErrors(['selectedAnimeId']);
+
+        $this->assertSame(0, $anime->fresh()->current_episode);
+        $this->assertDatabaseHas('focus_sessions', [
+            'id' => $sessionId,
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+            'anime_id' => null,
+            'episode_watched' => null,
+        ]);
+    }
+
+    public function test_registering_an_episode_after_completion_claims_the_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 0,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+        ]);
+
+        $component = Livewire::test(Timer::class)->call('complete');
+
+        $component->assertSet('status', 'awaiting_reward');
+
+        $component
+            ->set('selectedAnimeId', $anime->id)
+            ->set('episodeNumber', 1)
+            ->call('registerEpisode')
+            ->assertSet('status', 'idle')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $anime->fresh()->current_episode);
+        $this->assertDatabaseHas('focus_sessions', [
+            'id' => $session->id,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'anime_id' => $anime->id,
+            'episode_watched' => 1,
+        ]);
+    }
+
+    public function test_registering_an_episode_from_another_users_library_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $this->actingAs($user);
+
+        $otherAnime = Anime::factory()->create([
+            'user_id' => $otherUser->id,
+            'current_episode' => 2,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now(),
+        ]);
+
+        Livewire::test(Timer::class)
+            ->set('selectedAnimeId', $otherAnime->id)
+            ->set('episodeNumber', 3)
+            ->call('registerEpisode')
+            ->assertHasErrors(['selectedAnimeId']);
+
+        $this->assertSame(2, $otherAnime->fresh()->current_episode);
+        $this->assertDatabaseHas('focus_sessions', [
+            'id' => $session->id,
+            'anime_id' => null,
+            'episode_watched' => null,
+        ]);
+    }
+
+    public function test_registering_an_episode_above_the_total_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 0,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now(),
+        ]);
+
+        Livewire::test(Timer::class)
+            ->set('selectedAnimeId', $anime->id)
+            ->set('episodeNumber', 13)
+            ->call('registerEpisode')
+            ->assertHasErrors(['selectedAnimeId']);
+
+        $this->assertSame(0, $anime->fresh()->current_episode);
+        $this->assertDatabaseHas('focus_sessions', [
+            'id' => $session->id,
+            'anime_id' => null,
+            'episode_watched' => null,
+        ]);
+    }
+
+    public function test_cancelling_a_completed_session_does_not_revert_it(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $endedAt = now()->subMinutes(5);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subHour(),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => $endedAt,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->call('cancel')
+            ->assertSet('status', 'idle');
+
+        $session->refresh();
+
+        $this->assertSame(FocusSession::STATUS_COMPLETED, $session->status);
+        $this->assertSame($endedAt->toDateTimeString(), $session->ended_at->toDateTimeString());
+    }
+
+    public function test_pausing_twice_does_not_overwrite_the_pause_start(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Anime::factory()->create(['user_id' => $user->id, 'status' => Anime::STATUS_WATCHING]);
+
+        $component = Livewire::test(Timer::class)->call('start');
+        $sessionId = $component->get('sessionId');
+
+        $component->call('pause');
+
+        $pausedAt = FocusSession::find($sessionId)->paused_at;
+
+        $component->call('pause');
+
+        $this->assertSame(
+            $pausedAt->toDateTimeString(),
+            FocusSession::find($sessionId)->paused_at->toDateTimeString()
+        );
     }
 }

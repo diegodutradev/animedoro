@@ -2,17 +2,20 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\DomainRuleViolation;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use App\UseCases\FocusSession\CancelFocusSessionUseCase;
+use App\UseCases\FocusSession\CheckFocusEligibilityUseCase;
 use App\UseCases\FocusSession\CompleteFocusSessionUseCase;
 use App\UseCases\FocusSession\PauseFocusSessionUseCase;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
 use App\UseCases\FocusSession\ResumeFocusSessionUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
-use App\UseCases\FocusSession\CheckFocusEligibilityUseCase;
-use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
+use Livewire\Component;
 
 class Timer extends Component
 {
@@ -24,7 +27,7 @@ class Timer extends Component
 
     #[Locked]
     public ?string $startedAt = null;
-    
+
     #[Locked]
     public int $plannedMinutes = 60;
 
@@ -38,6 +41,7 @@ class Timer extends Component
     public ?string $pausedAt = null;
 
     public ?int $selectedAnimeId = null;
+
     public ?int $episodeNumber = null;
 
     public function mount(FocusSessionRepositoryInterface $focusSessions): void
@@ -52,6 +56,7 @@ class Timer extends Component
             $this->totalPausedSeconds = $active->total_paused_seconds;
             $this->isPaused = (bool) $active->paused_at;
             $this->pausedAt = $active->paused_at?->toIso8601String();
+
             return;
         }
 
@@ -66,7 +71,7 @@ class Timer extends Component
 
     public function start(StartFocusSessionUseCase $useCase, CheckFocusEligibilityUseCase $eligibility)
     {
-            $check = $eligibility->execute();
+        $check = $eligibility->execute();
 
         if (! $check['eligible']) {
             session()->flash('notice', $check['reason'] === 'all_completed'
@@ -77,7 +82,13 @@ class Timer extends Component
             return $this->redirect('/animes');
         }
 
-        $session = $useCase->execute();
+        try {
+            $session = $useCase->execute();
+        } catch (DomainRuleViolation $exception) {
+            $this->dispatch('toast', message: $exception->getMessage(), type: 'warning');
+
+            return;
+        }
 
         $this->sessionId = $session->id;
         $this->status = 'in_progress';
@@ -90,13 +101,24 @@ class Timer extends Component
 
     public function pause(PauseFocusSessionUseCase $useCase): void
     {
-        $useCase->execute($this->sessionId);
+        if (! $this->sessionId || $this->status !== 'in_progress' || $this->isPaused) {
+            return;
+        }
+
+        if (! $useCase->execute($this->sessionId)) {
+            return;
+        }
+
         $this->isPaused = true;
         $this->pausedAt = now()->toIso8601String();
     }
 
     public function resume(ResumeFocusSessionUseCase $useCase): void
     {
+        if (! $this->sessionId || $this->status !== 'in_progress' || ! $this->isPaused) {
+            return;
+        }
+
         $this->totalPausedSeconds = $useCase->execute($this->sessionId);
         $this->isPaused = false;
         $this->pausedAt = null;
@@ -104,19 +126,23 @@ class Timer extends Component
 
     public function cancel(CancelFocusSessionUseCase $useCase): void
     {
-        if ($this->sessionId) {
-            $useCase->execute($this->sessionId);
+        if (! $this->sessionId) {
+            return;
         }
+
+        $cancelled = $useCase->execute($this->sessionId);
 
         $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
         $this->status = 'idle';
 
-        $this->dispatch('toast', message: 'Sessão cancelada — o tempo focado até aqui foi contabilizado no dashboard.');
+        $this->dispatch('toast', message: $cancelled
+            ? 'Sessão cancelada — o tempo focado até aqui foi contabilizado no dashboard.'
+            : 'Esta sessão já estava encerrada.');
     }
 
     public function complete(CompleteFocusSessionUseCase $useCase, FocusSessionRepositoryInterface $focusSessions): void
     {
-        if (! $this->sessionId) {
+        if (! $this->sessionId || $this->status !== 'in_progress') {
             return;
         }
 
@@ -141,15 +167,32 @@ class Timer extends Component
 
     public function registerEpisode(RegisterEpisodeWatchedUseCase $useCase, AnimeRepositoryInterface $animes): void
     {
+        if (! $this->sessionId || $this->status !== 'awaiting_reward') {
+            $this->addError('selectedAnimeId', 'Nenhuma recompensa está pendente.');
+
+            return;
+        }
+
         $this->validate([
-            'selectedAnimeId' => 'required|exists:animes,id',
+            'selectedAnimeId' => [
+                'required',
+                Rule::exists('animes', 'id')->where('user_id', Auth::id()),
+            ],
             'episodeNumber' => 'required|integer|min:1',
         ]);
 
-        $useCase->execute($this->sessionId, $this->selectedAnimeId, $this->episodeNumber);
+        $animeId = (int) $this->selectedAnimeId;
+        $episode = (int) $this->episodeNumber;
 
-        $anime = $animes->find($this->selectedAnimeId);
-        $episode = $this->episodeNumber;
+        try {
+            $useCase->execute($this->sessionId, $animeId, $episode);
+        } catch (DomainRuleViolation $exception) {
+            $this->addError('selectedAnimeId', $exception->getMessage());
+
+            return;
+        }
+
+        $anime = $animes->find($animeId);
 
         $this->finishRewardFlow();
 
@@ -158,6 +201,10 @@ class Timer extends Component
 
     public function skipReward(): void
     {
+        if ($this->status !== 'awaiting_reward') {
+            return;
+        }
+
         $this->finishRewardFlow();
         $this->dispatch('toast', message: 'Sessão encerrada sem vincular um anime.');
     }

@@ -2,21 +2,20 @@
 
 namespace App\UseCases\FocusSession;
 
+use App\Exceptions\DomainRuleViolation;
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
-use RuntimeException;
 
 class StartFocusSessionUseCase
 {
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
-    ) {
-    }
+    ) {}
 
     public function execute(): FocusSession
     {
         if ($this->focusSessions->findActive()) {
-            throw new RuntimeException(
+            throw new DomainRuleViolation(
                 'Você já possui uma sessão de foco ativa.'
             );
         }
@@ -24,7 +23,7 @@ class StartFocusSessionUseCase
         $plannedMinutes = config('focus.duration_minutes', 60);
 
         if ($plannedMinutes < 1) {
-            throw new RuntimeException(
+            throw new DomainRuleViolation(
                 'A duração da sessão deve ser maior que zero.'
             );
         }
