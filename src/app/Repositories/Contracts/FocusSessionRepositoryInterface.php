@@ -30,6 +30,8 @@ interface FocusSessionRepositoryInterface
 
     public function claimReward(int $id, int $animeId, int $episodeNumber): bool;
 
+    public function markRewardSkipped(int $id): bool;
+
     public function paginate(int $perPage = 10): LengthAwarePaginator;
 
     public function totalFocusMinutes(): int;

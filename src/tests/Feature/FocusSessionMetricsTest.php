@@ -66,4 +66,27 @@ class FocusSessionMetricsTest extends TestCase
 
         $this->assertSame(0, $total);
     }
+
+    public function test_a_session_completed_hours_later_counts_only_the_planned_time(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $startedAt = now()->subHours(8);
+        $deadline = $startedAt->copy()->addMinutes(60);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => $startedAt,
+            // O caso de uso grava o deadline, não o instante do clique.
+            'ended_at' => $deadline,
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'total_paused_seconds' => 0,
+        ]);
+
+        $total = app(FocusSessionRepositoryInterface::class)->totalFocusMinutes();
+
+        $this->assertSame(60, $total);
+    }
 }

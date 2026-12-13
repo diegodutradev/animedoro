@@ -54,7 +54,7 @@ class ResumeFocusSessionUseCaseTest extends TestCase
         $this->assertSame(30, $result);
     }
 
-    public function test_it_returns_zero_when_the_session_does_not_exist(): void
+    public function test_it_returns_null_when_the_session_does_not_exist(): void
     {
         $focusSessions = Mockery::mock(FocusSessionRepositoryInterface::class);
         $focusSessions->shouldReceive('find')->once()->with(42)->andReturnNull();
@@ -62,7 +62,7 @@ class ResumeFocusSessionUseCaseTest extends TestCase
 
         $result = (new ResumeFocusSessionUseCase($focusSessions))->execute(42);
 
-        $this->assertSame(0, $result);
+        $this->assertNull($result);
     }
 
     public function test_it_does_not_resume_a_cancelled_session(): void

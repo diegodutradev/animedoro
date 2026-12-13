@@ -23,6 +23,8 @@ class FocusSession extends Model
         'status',
         'anime_id',
         'episode_watched',
+        'reward_claimed_at',
+        'reward_skipped_at',
         'paused_at',
         'total_paused_seconds',
         'user_id',
@@ -33,6 +35,8 @@ class FocusSession extends Model
         'ended_at' => 'datetime',
         'planned_minutes' => 'integer',
         'episode_watched' => 'integer',
+        'reward_claimed_at' => 'datetime',
+        'reward_skipped_at' => 'datetime',
         'paused_at' => 'datetime',
         'total_paused_seconds' => 'integer',
     ];

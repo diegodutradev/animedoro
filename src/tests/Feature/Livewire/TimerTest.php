@@ -121,6 +121,7 @@ class TimerTest extends TestCase
             'anime_id' => $anime->id,
             'episode_watched' => 1,
         ]);
+        $this->assertNotNull($session->fresh()->reward_claimed_at);
     }
 
     public function test_registering_an_episode_from_another_users_library_is_rejected(): void
@@ -234,6 +235,116 @@ class TimerTest extends TestCase
         $this->assertSame(
             $pausedAt->toDateTimeString(),
             FocusSession::find($sessionId)->paused_at->toDateTimeString()
+        );
+    }
+
+    public function test_resuming_a_deleted_session_does_not_throw_and_resets_the_timer(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Anime::factory()->create(['user_id' => $user->id, 'status' => Anime::STATUS_WATCHING]);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(10),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+            'paused_at' => now()->subMinutes(2),
+        ]);
+
+        $component = Livewire::test(Timer::class)->assertSet('isPaused', true);
+
+        $session->delete();
+
+        $component
+            ->call('resume')
+            ->assertSet('status', 'idle')
+            ->assertSet('sessionId', null)
+            ->assertDispatched('toast');
+    }
+
+    public function test_skipping_a_reward_persists_the_skip_and_stops_suggesting_the_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'awaiting_reward')
+            ->call('skipReward')
+            ->assertSet('status', 'idle');
+
+        $this->assertNotNull($session->fresh()->reward_skipped_at);
+
+        Livewire::test(Timer::class)->assertSet('status', 'idle');
+    }
+
+    public function test_a_soft_deleted_anime_is_not_suggested_as_reward(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 2,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'anime_id' => $anime->id,
+            'episode_watched' => 2,
+            'started_at' => now()->subHours(2),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subHour(),
+        ]);
+
+        // Recompensa nova pendente: o timer deve tentar sugerir o último anime,
+        // mas o anime anterior foi removido e não pode reaparecer.
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        $anime->delete();
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'awaiting_reward')
+            ->assertSet('selectedAnimeId', null);
+    }
+
+    public function test_completion_records_the_deadline_instead_of_the_click_time(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $startedAt = now()->subHours(3)->startOfSecond();
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => $startedAt,
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->call('complete')
+            ->assertSet('status', 'awaiting_reward');
+
+        $this->assertSame(
+            $startedAt->copy()->addHour()->toDateTimeString(),
+            $session->fresh()->ended_at->toDateTimeString(),
         );
     }
 }

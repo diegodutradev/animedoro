@@ -117,7 +117,21 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
             ->update([
                 'anime_id' => $animeId,
                 'episode_watched' => $episodeNumber,
+                'reward_claimed_at' => now(),
             ]) > 0;
+    }
+
+    public function markRewardSkipped(int $id): bool
+    {
+        return FocusSession::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->where('status', FocusSession::STATUS_COMPLETED)
+            ->whereNotNull('ended_at')
+            ->whereNull('anime_id')
+            ->whereNull('episode_watched')
+            ->whereNull('reward_claimed_at')
+            ->whereNull('reward_skipped_at')
+            ->update(['reward_skipped_at' => now()]) > 0;
     }
 
     public function paginate(int $perPage = 10): LengthAwarePaginator
@@ -150,6 +164,9 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
         return FocusSession::where('user_id', Auth::id())
             ->with('anime')
             ->whereNotNull('anime_id')
+            // A relação usa withTrashed() para preservar o histórico, mas a
+            // sugestão de recompensa não pode apontar para anime removido.
+            ->whereHas('anime', fn ($query) => $query->whereNull('animes.deleted_at'))
             ->latest('started_at')
             ->first();
     }
@@ -168,7 +185,11 @@ class EloquentFocusSessionRepository implements FocusSessionRepositoryInterface
     {
         return FocusSession::where('user_id', Auth::id())
             ->where('status', FocusSession::STATUS_COMPLETED)
+            ->whereNotNull('ended_at')
             ->whereNull('anime_id')
+            ->whereNull('episode_watched')
+            ->whereNull('reward_claimed_at')
+            ->whereNull('reward_skipped_at')
             ->where('ended_at', '>=', now()->subHours(6))
             ->latest('ended_at')
             ->first();

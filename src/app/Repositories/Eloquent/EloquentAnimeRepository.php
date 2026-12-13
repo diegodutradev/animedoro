@@ -88,7 +88,8 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
 
     public function completedCount(): int
     {
-        return Anime::withTrashed()->where('user_id', Auth::id())->where('status', Anime::STATUS_COMPLETED)->count();
+        // Animes removidos não continuam contando como concluídos no dashboard.
+        return Anime::where('user_id', Auth::id())->where('status', Anime::STATUS_COMPLETED)->count();
     }
 
     public function existingMalIds(array $malIds): array

@@ -11,6 +11,7 @@ use App\UseCases\FocusSession\CompleteFocusSessionUseCase;
 use App\UseCases\FocusSession\PauseFocusSessionUseCase;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
 use App\UseCases\FocusSession\ResumeFocusSessionUseCase;
+use App\UseCases\FocusSession\SkipRewardUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -119,7 +120,18 @@ class Timer extends Component
             return;
         }
 
-        $this->totalPausedSeconds = $useCase->execute($this->sessionId);
+        $totalPausedSeconds = $useCase->execute($this->sessionId);
+
+        if ($totalPausedSeconds === null) {
+            // A sessão pode ter sido removida entre o mount e o clique
+            // (snapshot antigo, cancelamento em outra aba etc.).
+            $this->finishRewardFlow();
+            $this->dispatch('toast', message: 'Esta sessão não existe mais. O timer foi reiniciado.', type: 'warning');
+
+            return;
+        }
+
+        $this->totalPausedSeconds = $totalPausedSeconds;
         $this->isPaused = false;
         $this->pausedAt = null;
     }
@@ -199,10 +211,14 @@ class Timer extends Component
         $this->dispatch('toast', message: "Episódio {$episode} de \"{$anime->title}\" registrado!");
     }
 
-    public function skipReward(): void
+    public function skipReward(SkipRewardUseCase $useCase): void
     {
         if ($this->status !== 'awaiting_reward') {
             return;
+        }
+
+        if ($this->sessionId) {
+            $useCase->execute($this->sessionId);
         }
 
         $this->finishRewardFlow();

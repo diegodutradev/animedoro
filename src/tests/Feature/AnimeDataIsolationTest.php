@@ -28,4 +28,23 @@ class AnimeDataIsolationTest extends TestCase
         $this->assertCount(1, $animes);
         $this->assertSame('Anime do Bob', $animes->first()->title);
     }
+
+    public function test_removed_animes_do_not_count_as_completed_in_the_dashboard(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Anime::factory()->create([
+            'user_id' => $user->id,
+            'status' => Anime::STATUS_COMPLETED,
+        ]);
+
+        $removed = Anime::factory()->create([
+            'user_id' => $user->id,
+            'status' => Anime::STATUS_COMPLETED,
+        ]);
+        $removed->delete();
+
+        $this->assertSame(1, app(AnimeRepositoryInterface::class)->completedCount());
+    }
 }

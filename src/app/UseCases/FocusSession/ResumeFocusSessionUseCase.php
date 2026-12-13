@@ -11,12 +11,16 @@ class ResumeFocusSessionUseCase
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
 
-    public function execute(int $sessionId): int
+    /**
+     * Retorna o total de pausa persistido ou null quando a sessão não existe
+     * mais (por exemplo, snapshots antigos do Livewire).
+     */
+    public function execute(int $sessionId): ?int
     {
         $session = $this->focusSessions->find($sessionId);
 
         if (! $session) {
-            return 0;
+            return null;
         }
 
         if ($session->status !== FocusSession::STATUS_IN_PROGRESS || ! $session->paused_at) {
