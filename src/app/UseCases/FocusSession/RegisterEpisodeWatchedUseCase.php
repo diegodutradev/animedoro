@@ -8,10 +8,13 @@ use App\Models\Anime;
 use App\Models\FocusSession;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 use Illuminate\Support\Facades\DB;
 
 class RegisterEpisodeWatchedUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly AnimeRepositoryInterface $animes,
         private readonly FocusSessionRepositoryInterface $focusSessions,
@@ -79,6 +82,13 @@ class RegisterEpisodeWatchedUseCase
             );
 
             $this->animes->save($anime);
+
+            $this->recordActivity('reward.claimed', $session, [
+                'anime_id' => $anime->id,
+                'anime_title' => $anime->title,
+                'episode' => $episodeNumber,
+                'current_episode' => $anime->current_episode,
+            ], $session->user_id);
         });
     }
 }

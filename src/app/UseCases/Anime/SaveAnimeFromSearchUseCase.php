@@ -7,9 +7,12 @@ use App\Exceptions\DomainRuleViolation;
 use App\Models\Anime;
 use App\Repositories\Contracts\AnimeApiRepositoryInterface;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class SaveAnimeFromSearchUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly AnimeRepositoryInterface $animes,
         private readonly AnimeApiRepositoryInterface $animeApi,
@@ -29,9 +32,16 @@ class SaveAnimeFromSearchUseCase
 
         $result = AnimeSearchResult::fromApi($data, $malId);
 
-        return $this->animes->firstOrCreateByMalId($malId, [
+        $anime = $this->animes->firstOrCreateByMalId($malId, [
             ...$result->toPersistenceAttributes(),
             'status' => Anime::STATUS_PLAN_TO_WATCH,
         ]);
+
+        $this->recordActivity('anime.saved', $anime, [
+            'mal_id' => $anime->mal_id,
+            'title' => $anime->title,
+        ], $anime->user_id);
+
+        return $anime;
     }
 }

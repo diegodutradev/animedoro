@@ -4,9 +4,12 @@ namespace App\UseCases\FocusSession;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class PauseFocusSessionUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
@@ -23,6 +26,12 @@ class PauseFocusSessionUseCase
             return false;
         }
 
-        return $this->focusSessions->markPaused($sessionId, now());
+        $paused = $this->focusSessions->markPaused($sessionId, now());
+
+        if ($paused) {
+            $this->recordActivity('focus_session.paused', $session, [], $session->user_id);
+        }
+
+        return $paused;
     }
 }

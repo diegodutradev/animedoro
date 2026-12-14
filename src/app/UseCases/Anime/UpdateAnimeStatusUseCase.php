@@ -4,9 +4,12 @@ namespace App\UseCases\Anime;
 
 use App\Domain\AnimeStatusTransitions;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class UpdateAnimeStatusUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly AnimeRepositoryInterface $animes,
     ) {}
@@ -22,8 +25,15 @@ class UpdateAnimeStatusUseCase
             return;
         }
 
+        $previousStatus = $anime->status;
+
         AnimeStatusTransitions::applyManualStatus($anime, $status);
 
         $this->animes->save($anime);
+
+        $this->recordActivity('anime.status_changed', $anime, [
+            'from' => $previousStatus,
+            'to' => $anime->status,
+        ], $anime->user_id);
     }
 }

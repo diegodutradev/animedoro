@@ -4,9 +4,12 @@ namespace App\UseCases\FocusSession;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class ResumeFocusSessionUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
@@ -37,6 +40,10 @@ class ResumeFocusSessionUseCase
 
             return $fresh?->total_paused_seconds ?? 0;
         }
+
+        $this->recordActivity('focus_session.resumed', $session, [
+            'total_paused_seconds' => $newTotal,
+        ], $session->user_id);
 
         return $newTotal;
     }

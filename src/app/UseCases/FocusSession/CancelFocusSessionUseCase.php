@@ -4,9 +4,12 @@ namespace App\UseCases\FocusSession;
 
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class CancelFocusSessionUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
@@ -27,6 +30,14 @@ class CancelFocusSessionUseCase
             $totalPausedSeconds += (int) $session->paused_at->diffInSeconds(now());
         }
 
-        return $this->focusSessions->markCancelled($sessionId, now(), $totalPausedSeconds);
+        $cancelled = $this->focusSessions->markCancelled($sessionId, now(), $totalPausedSeconds);
+
+        if ($cancelled) {
+            $this->recordActivity('focus_session.cancelled', $session, [
+                'total_paused_seconds' => $totalPausedSeconds,
+            ], $session->user_id);
+        }
+
+        return $cancelled;
     }
 }

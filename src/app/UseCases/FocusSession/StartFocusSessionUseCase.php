@@ -5,9 +5,12 @@ namespace App\UseCases\FocusSession;
 use App\Exceptions\DomainRuleViolation;
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
+use App\UseCases\Concerns\DispatchesDomainActivity;
 
 class StartFocusSessionUseCase
 {
+    use DispatchesDomainActivity;
+
     public function __construct(
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
@@ -35,6 +38,10 @@ class StartFocusSessionUseCase
                 'Você já possui uma sessão de foco ativa.'
             );
         }
+
+        $this->recordActivity('focus_session.started', $session, [
+            'planned_minutes' => $session->planned_minutes,
+        ], $session->user_id);
 
         return $session;
     }
