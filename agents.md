@@ -209,7 +209,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 - [x] **M6 — Testes e CI.** Corrigido em 13/12/2026: workflow `.github/workflows/ci.yml` com MySQL 8.4, PHP 8.3, `composer install`, `pint --test`, `composer audit`, `php artisan test` e job de frontend com Node 22 + `npm ci`/`npm run build`. Baseline do Pint normalizado (`95 arquivos`) e `src/package-lock.json` adicionado.
 - [x] **M7 — Assets/CSP.** Corrigido em 13/12/2026: Tailwind 4 e tema movidos para `resources/css/app.css` (`@theme inline`), scripts/Alpine no bundle Vite, fontes (Instrument Sans, Space Grotesk, JetBrains Mono) baixadas no build via Bunny e servidas localmente, sem CDN em runtime. `SecurityHeaders` adiciona CSP com nonce + `unsafe-eval` (exigido pelo Alpine), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. Testes de headers, nonce e ausência de CDNs; validado no navegador com Livewire.
-- [ ] **M9 — Busca externa.** Throttle por usuário/IP, timeout/backoff, remover Jikan legado.
+- [x] **M9 — Busca externa.** Corrigido em 13/12/2026: `AnimeSearch` aplica `RateLimiter` de 20 buscas/minuto por usuário/IP (toast de aviso ao exceder); `AniListApiService` mantém timeout de 10s, retry com backoff e cache de 10/30 minutos; `JikanApiService`, `JikanAnimeApiRepository` e o teste legado foram removidos. Testes: busca dentro do limite, bloqueio após 20 tentativas e isolamento do limite por usuário.
 - [ ] **M11 — Portabilidade/índices.** Substituir `FIELD`/`TIMESTAMPDIFF` por alternativas portáveis ou documentar MySQL; adicionar índices compostos.
 - [ ] **M12 — Docker de produção.** Compose separado, `APP_DEBUG=false`, secrets, non-root, portas internas, HTTPS.
 
@@ -265,7 +265,7 @@ Antes de considerar uma tarefa concluída:
 - **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
 - **Docker:** compose atual é de desenvolvimento; não usar como base de produção.
-- **Jikan:** serviço legado sem binding; não adicionar novas dependências a ele.
+- **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle.
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
 
 ---

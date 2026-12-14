@@ -124,9 +124,8 @@ animedoro/
     │   ├── Repositories/
     │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface
     │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository
-    │   │   ├── AniList/        # AniListAnimeApiRepository (provedor ativo)
-    │   │   └── Jikan/          # JikanAnimeApiRepository (legado, sem binding)
-    │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, tratamento de erro), JikanApiService (legado)
+    │   │   └── AniList/        # AniListAnimeApiRepository (provedor ativo)
+    │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, timeout/retry e tratamento de erro)
     │   ├── Models/             # Anime, FocusSession, User
     │   └── Providers/          # AppServiceProvider, RepositoryServiceProvider
     ├── database/
@@ -179,6 +178,7 @@ animedoro/
 - **Sincronização de estado reativo no Livewire:** Uso de `wire:key` dinâmico e `$wire.$watch` para evitar que o morph do DOM deixe componentes Alpine desatualizados ou sobrescreva valores de inputs vindos do servidor.
 - **Prevenção de memory leaks no frontend:** Todo `setInterval` registrado no Alpine possui hook `$cleanup()`, evitando "timers zumbis" escrevendo no título da aba após trocas de estado.
 - **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
+- **Proteção da API externa:** A busca é limitada a 20 requisições por minuto por usuário/IP (`RateLimiter`) e o acesso à AniList usa timeout de 10s, retry com backoff e cache de 10 minutos.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
 - **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
@@ -233,7 +233,7 @@ docker-compose exec app php artisan test
 | Camada | Ferramentas | Escopo Coberto |
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio), transições de status e episódio, busca, elegibilidade e dashboard. |
-| **Unit / Services** | `Http::fake()` | `AniListApiService` (e legado `JikanApiService`): sucesso, erro HTTP e falha de conexão sem acessar a internet. |
+| **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
 | **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, restauração de anime removido, isolamento entre usuários, acesso à home e verificação de e-mail com link assinado. |
 | **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Register` e `Login`. |
 
@@ -254,7 +254,6 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
 - Não há recuperação de senha nem tela de configurações da conta.
 - Duração de foco fixa em 60 minutos.
-- Arquivos da API legada da Jikan permanecem no repositório sem uso.
 
 ---
 
@@ -263,5 +262,5 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - [x] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
 - [x] **Build de Produção (frontend):** Assets via Vite, fontes self-hosted e CSP. SMTP real e HTTPS ainda pendentes.
 - [ ] **Customização & Conta:** Duração de foco configurável, recuperação de senha e tela de conta.
-- [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary`, `AnimeSearch` e `Dashboard`.
-- [ ] **Limpeza:** Remover o código legado da Jikan.
+- [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
+- [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.
