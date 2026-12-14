@@ -254,6 +254,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
 - Não há recuperação de senha nem tela de configurações da conta.
 - Duração de foco fixa em 60 minutos.
+- Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` (window function) exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
 
 ---
 
