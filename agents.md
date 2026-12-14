@@ -182,6 +182,8 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 - Laravel/Livewire/Pint foram atualizados em 13/12/2026 e `composer audit` está limpo. Rode `composer audit` no CI para manter isso.
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
+- Para uma VPS única (Oracle Always Free), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY_ORACLE.md`.
+- `TrustProxies` confia apenas nas faixas privadas do Docker; não troque por `*` sem garantir que o PHP-FPM nunca seja exposto diretamente.
 - Nunca commite `.env`, chaves ou credenciais.
 - Em produção: `APP_DEBUG=false`, HTTPS, cookies `Secure`, secrets e usuário não-root.
 

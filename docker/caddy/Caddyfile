@@ -1,0 +1,21 @@
+{
+    # HTTP/3 opcional; o proxy interno continua sendo HTTP para o Nginx.
+    servers {
+        protocols h1 h2 h3
+    }
+}
+
+{$APP_DOMAIN} {
+    encode zstd gzip
+
+    reverse_proxy nginx:80
+
+    header {
+        -Server
+    }
+
+    log {
+        output stdout
+        format console
+    }
+}

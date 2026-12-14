@@ -11,3 +11,6 @@ docker/nginx/certs/*.crt
 # Artefatos locais
 .DS_Store
 Thumbs.db
+
+# Backups locais do MySQL
+backups/

@@ -259,6 +259,23 @@ docker-compose -f docker-compose.prod.yml --env-file .env.prod logs -f app
 
 As migrations rodam no entrypoint quando `RUN_MIGRATIONS=true`. Em múltiplas réplicas, defina `RUN_MIGRATIONS=false` e execute `php artisan migrate --force` em um passo separado do deploy.
 
+### Deploy gratuito em uma VPS (Oracle Cloud Always Free)
+
+Para uso pessoal sem custo mensal, o projeto inclui uma stack de VPS única em
+`docker-compose.vps.yml`: Caddy emite/renova o TLS automaticamente e encaminha
+para o Nginx interno, enquanto app e MySQL ficam sem portas publicadas.
+
+O passo a passo completo (VM ARM, DuckDNS, Brevo/SMTP, firewall da Oracle,
+backup e atualização) está em **[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md)**.
+Resumo:
+
+```bash
+cp .env.prod.example .env.prod   # preencha domínio, chave, banco e SMTP
+docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
+bash deploy/backup.sh            # dump do MySQL em backups/
+bash deploy/update.sh            # atualiza código e reconstrói a stack
+```
+
 ---
 
 ## 🧪 Testes

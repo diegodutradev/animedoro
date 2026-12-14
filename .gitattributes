@@ -1,0 +1,4 @@
+# Garante LF em arquivos executados dentro dos containers Linux,
+# mesmo com core.autocrlf=true no Windows.
+*.sh text eol=lf
+docker/** text eol=lf

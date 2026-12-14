@@ -14,6 +14,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // A aplicação nunca publica a porta do PHP-FPM; quem fala com ela é o
+        // Nginx/Caddy na rede interna do Docker. Confiar nas faixas privadas
+        // preserva o IP real do cliente para rate limiting sem aceitar
+        // X-Forwarded-* forjado da internet.
+        $middleware->trustProxies(at: [
+            '127.0.0.1',
+            '::1',
+            '10.0.0.0/8',
+            '172.16.0.0/12',
+            '192.168.0.0/16',
+        ]);
+
         $middleware->web(append: [
             SecurityHeaders::class,
             AssignRequestId::class,

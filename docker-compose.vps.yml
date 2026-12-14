@@ -1,0 +1,118 @@
+name: animedoro-vps
+
+# Stack para uma VPS única (ex.: Oracle Cloud Always Free).
+# O Caddy termina TLS automaticamente (Let's Encrypt) e encaminha para o
+# Nginx interno, que serve os assets e o PHP-FPM. Nenhuma porta do app ou do
+# banco é publicada; só 80/443 do Caddy.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.prod
+    image: animedoro-app:prod
+    container_name: animedoro_vps_app
+    restart: unless-stopped
+    environment:
+      APP_NAME: Animedoro
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:?defina APP_URL no .env.prod}
+      APP_KEY: ${APP_KEY:?defina APP_KEY no .env.prod}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:?defina DB_DATABASE no .env.prod}
+      DB_USERNAME: ${DB_USERNAME:?defina DB_USERNAME no .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
+      SESSION_DRIVER: database
+      SESSION_ENCRYPT: "true"
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST:?defina MAIL_HOST no .env.prod}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SCHEME: ${MAIL_SCHEME:-tls}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?defina MAIL_FROM_ADDRESS no .env.prod}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Animedoro}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile.prod
+    image: animedoro-nginx:prod
+    container_name: animedoro_vps_nginx
+    restart: unless-stopped
+    volumes:
+      - ./docker/nginx/vps.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: animedoro_vps_caddy
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?defina APP_DOMAIN no .env.prod}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - nginx
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+
+  mysql:
+    image: mysql:8.4
+    container_name: animedoro_vps_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?defina DB_DATABASE no .env.prod}
+      MYSQL_USER: ${DB_USERNAME:?defina DB_USERNAME no .env.prod}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?defina DB_ROOT_PASSWORD no .env.prod}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge
