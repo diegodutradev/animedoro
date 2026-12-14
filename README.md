@@ -9,6 +9,7 @@
 [![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=for-the-badge&logo=livewire&logoColor=white)](https://livewire.laravel.com/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Tests](https://img.shields.io/badge/Tests-Unit_%26_Feature-2EA44F?style=for-the-badge&logo=checkmarx&logoColor=white)](#testes)
+[![CI](https://github.com/diegodutradev/animedoro/actions/workflows/ci.yml/badge.svg)](https://github.com/diegodutradev/animedoro/actions/workflows/ci.yml)
 
 [Sobre](#-sobre-o-projeto) • [Preview](#-preview) • [Arquitetura](#-arquitetura) • [Decisões Técnicas](#-decisões-técnicas) • [Como Rodar](#-como-rodar) • [Testes](#-testes)
 
@@ -30,19 +31,8 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 
 ## 📸 Preview
 
-> **💡 Dica ao inserir as imagens:** Capture telas com os diferentes temas (**Yūgen**, **Sakura**, **Ronin**, **Aurora**) para mostrar o sistema de variáveis CSS em ação.
-
-<div align="center">
-  <img src="docs/screenshots/timer-focus.png" alt="Tela Principal - Timer em Foco" width="85%" />
-  <br />
-  <em>Tela principal durante uma sessão de foco (Tema Yūgen)</em>
-</div>
-
-<br />
-
-| Modal de Recompensa | Biblioteca Pessoal | Dashboard de Métricas |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/reward-modal.png" alt="Modal de Recompensa" width="280"/> | <img src="docs/screenshots/library.png" alt="Biblioteca de Animes" width="280"/> | <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="280"/> |
+> As capturas de tela (timer, modal de recompensa, biblioteca e dashboard) serão
+> adicionadas em `docs/screenshots/` na etapa de vitrine do projeto.
 
 ---
 
@@ -259,15 +249,17 @@ docker-compose -f docker-compose.prod.yml --env-file .env.prod logs -f app
 
 As migrations rodam no entrypoint quando `RUN_MIGRATIONS=true`. Em múltiplas réplicas, defina `RUN_MIGRATIONS=false` e execute `php artisan migrate --force` em um passo separado do deploy.
 
-### Deploy gratuito em uma VPS (Oracle Cloud Always Free)
+### Deploy em VPS única (Hostinger ou Oracle)
 
-Para uso pessoal sem custo mensal, o projeto inclui uma stack de VPS única em
-`docker-compose.vps.yml`: Caddy emite/renova o TLS automaticamente e encaminha
-para o Nginx interno, enquanto app e MySQL ficam sem portas publicadas.
+Para uso pessoal com custo baixo (ou zero, na Oracle Always Free), o projeto
+inclui uma stack de VPS única em `docker-compose.vps.yml`: o Caddy emite e
+renova o TLS automaticamente e encaminha para o Nginx interno, enquanto app e
+MySQL ficam sem portas publicadas.
 
-O passo a passo completo (VM ARM, DuckDNS, Brevo/SMTP, firewall da Oracle,
-backup e atualização) está em **[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md)**.
-Resumo:
+O passo a passo completo (VM, firewall, domínio, Brevo/SMTP, `.env.prod`,
+deploy automático, backup e restauração) está em
+**[docs/DEPLOY.md](docs/DEPLOY.md)**. O pipeline de CI/CD está em
+**[docs/CI-CD.md](docs/CI-CD.md)**. Resumo:
 
 ```bash
 cp .env.prod.example .env.prod   # preencha domínio, chave, banco e SMTP
@@ -303,7 +295,7 @@ Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matem
 
 O projeto foi desenhado para uso local. Antes de um deploy em produção, é necessário revisar:
 
-- O `docker-compose.yml` é **local-only** (`APP_DEBUG=true`, credenciais fracas e MySQL exposto); produção usa `docker-compose.prod.yml` com segredos via `.env.prod`.
+- O `docker-compose.yml` é **local-only** (`APP_DEBUG=true`, credenciais fracas e MySQL exposto); produção usa `docker-compose.prod.yml` ou `docker-compose.vps.yml` com segredos via `.env.prod`.
 - No ambiente local, `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh`; a imagem de produção roda como uid 10001 com permissões restritas.
 - O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
@@ -316,8 +308,11 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 
 ## 🗺 Roadmap & Próximos Passos
 
-- [x] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
+- [x] **CI/CD:** CI com testes, Pint, `composer audit` e build do frontend em todo push/PR; deploy automático com gate após o CI verde.
 - [x] **Deploy de Produção:** Compose separado, PHP-FPM non-root, TLS/HSTS, assets no build e SMTP configurável.
+- [x] **Deploy em VPS única:** Caddy com TLS automático, Nginx interno, scripts de setup/backup/update e guia em `docs/DEPLOY.md`.
+- [ ] **Perfil:** edição de nome/e-mail com reverificação, troca de senha e preferência de privacidade.
+- [ ] **Ranking mensal:** pontuação por sessões concluídas + episódios reivindicados, com opt-out.
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
 - [ ] **Customização & Conta:** Duração de foco configurável e tela de conta.
