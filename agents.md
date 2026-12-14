@@ -2,7 +2,7 @@
 
 > Guia operacional para agentes de IA e pessoas desenvolvedoras.
 > Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
-> Última atualização: 13/12/2026.
+> Última atualização: 14/12/2026.
 
 ---
 
@@ -51,7 +51,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 95 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- O baseline do Pint está normalizado (`pint --test` passa em 112 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ---
@@ -130,8 +130,8 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Tempo focado = tempo real de foco, descontando pausas.
 - Sessão concluída horas depois do deadline não pode contar o tempo ocioso.
 - Sessões canceladas contam apenas o tempo efetivamente decorrido, conforme decisão de produto.
-- Episódios assistidos contam apenas recompensas realmente reivindicadas.
-- Animes removidos (soft delete) não devem aparecer na biblioteca nem quebrar o fluxo de recompensa; a semântica nas métricas precisa ser explícita.
+- Episódios assistidos contam apenas recompensas realmente reivindicadas; se o anime for removido depois, o episódio permanece no histórico (a recompensa aconteceu).
+- Animes removidos (soft delete) não aparecem na biblioteca nem nas sugestões de recompensa e não contam em `completedCount()`. O histórico de sessões usa `withTrashed()` para preservar o título e o contexto; a remoção não apaga sessões nem episódios já reivindicados.
 
 ### 4.5 Isolamento entre usuários
 
@@ -148,7 +148,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 ### 5.1 Livewire
 
 - Propriedades controladas pelo servidor devem usar `#[Locked]` (ex.: `sessionId`, status do timer).
-- **Nunca** use um array público como fonte de verdade para persistência. Caso atual: `AnimeSearch::$results` é público e `save()` confia nele.
+- **Nunca** use um array público como fonte de verdade para persistência. `AnimeSearch::$results` é `#[Locked]` e `save()` envia só o `mal_id`, reconsultado na API.
 - Ações públicas do Livewire podem ser chamadas fora do fluxo visual; valide estado no servidor, não apenas no Blade.
 - `verified` é reaplicado nas requisições de update do Livewire via `EnsureEmailIsVerified`, registrado como persistent middleware em `AppServiceProvider::boot()`. Não remova esse registro.
 - Toda ação que altera dados deve validar entrada e autoria.
@@ -156,6 +156,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 ### 5.2 Autenticação e abuso
 
 - Login e registro usam `RateLimiter` (5 tentativas por minuto; login por e-mail+IP, registro por IP). Mantenha o lockout e as mensagens genéricas.
+- Redefinição de senha responde sempre de forma genérica, limita pedidos (5/min por e-mail+IP) e tentativas de reset (10/min por IP); o token é `#[Locked]` e nunca pode ser trocado pelo cliente.
 - Evite revelar se um e-mail existe.
 - `Auth::login`/`Auth::attempt` já regeneram a sessão internamente; não reporte session fixation sem evidência.
 - Reenvio de verificação já tem throttle; mantenha.
@@ -210,7 +211,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 ### P2 — Médio prazo
 
-- [x] **M6 — Testes e CI.** Corrigido em 13/12/2026: workflow `.github/workflows/ci.yml` com MySQL 8.4, PHP 8.3, `composer install`, `pint --test`, `composer audit`, `php artisan test` e job de frontend com Node 22 + `npm ci`/`npm run build`. Baseline do Pint normalizado (`95 arquivos`) e `src/package-lock.json` adicionado.
+- [x] **M6 — Testes e CI.** Corrigido em 13/12/2026: workflow `.github/workflows/ci.yml` com MySQL 8.4, PHP 8.3, `composer install`, `pint --test`, `composer audit`, `php artisan test` e job de frontend com Node 22 + `npm ci`/`npm run build`. Baseline do Pint normalizado (`112 arquivos`) e `src/package-lock.json` adicionado.
 - [x] **M7 — Assets/CSP.** Corrigido em 13/12/2026: Tailwind 4 e tema movidos para `resources/css/app.css` (`@theme inline`), scripts/Alpine no bundle Vite, fontes (Instrument Sans, Space Grotesk, JetBrains Mono) baixadas no build via Bunny e servidas localmente, sem CDN em runtime. `SecurityHeaders` adiciona CSP com nonce + `unsafe-eval` (exigido pelo Alpine), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. Testes de headers, nonce e ausência de CDNs; validado no navegador com Livewire.
 - [x] **M9 — Busca externa.** Corrigido em 13/12/2026: `AnimeSearch` aplica `RateLimiter` de 20 buscas/minuto por usuário/IP (toast de aviso ao exceder); `AniListApiService` mantém timeout de 10s, retry com backoff e cache de 10/30 minutos; `JikanApiService`, `JikanAnimeApiRepository` e o teste legado foram removidos. Testes: busca dentro do limite, bloqueio após 20 tentativas e isolamento do limite por usuário.
 - [x] **M11 — Portabilidade/índices.** Corrigido em 13/12/2026: decisão de manter MySQL 8.4 documentada (README/AGENTS); `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` são explicitamente MySQL-only. Migration adiciona índices compostos `animes(user_id, status)`, `focus_sessions(user_id, status, started_at)` e `focus_sessions(user_id, status, ended_at)`, com rollback e teste de existência.
@@ -218,11 +219,11 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 ### P3 — Backlog
 
-- [ ] Reset de senha.
-- [ ] Audit trail/eventos de domínio.
-- [ ] Observabilidade e logs estruturados.
-- [ ] Revisão de semântica de métricas e soft delete.
-- [ ] Limpeza de código morto e documentação.
+- [x] **Reset de senha.** Corrigido em 14/12/2026: `ForgotPassword`/`ResetPassword` (Livewire) com `CanResetPassword`, rotas `password.request`/`password.reset`, throttle de pedidos (5/min por e-mail+IP) e de reset (10/min por IP), resposta genérica para e-mail desconhecido, token `#[Locked]` e invalidação de uso único. Testes: envio, e-mail inexistente, limite, token válido/inválido/forjado/reutilizado.
+- [x] **Audit trail/eventos de domínio.** Corrigido em 14/12/2026: tabela `audit_logs`, evento `DomainActivity`, listener descoberto automaticamente `RecordDomainActivity` (best-effort, sem desfazer a transação) e instrumentação dos UseCases de foco, recompensa e animes. Sem ator autenticado nada é gravado. Testes: start, claim, status, transição rejeitada e isolamento por usuário.
+- [x] **Observabilidade e logs estruturados.** Corrigido em 14/12/2026: middleware `AssignRequestId` gera ou propaga `X-Request-Id`, injeta `request_id` no contexto de log e devolve o header; IDs recebidos são validados e limitados a 64 caracteres. Testes de geração, propagação, rejeição e contexto.
+- [x] **Revisão de semântica de métricas e soft delete.** Corrigido em 14/12/2026: semântica documentada em AGENTS/README; testes confirmam que episódios reivindicados permanecem contados após remover o anime, que animes removidos não contam como concluídos e que o histórico preserva o título via `withTrashed()`.
+- [x] **Limpeza de código morto e documentação.** Corrigido em 14/12/2026: removidos `src/README.md` (duplicata desatualizada) e `welcome.blade.php` (view padrão sem rota); README/AGENTS atualizados com M12, P3, semântica de métricas e armadilhas vigentes.
 
 ---
 
@@ -234,6 +235,8 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - **DTOs:** substitua arrays de chave string por objetos validados quando o fluxo crescer.
 - **Exceções:** não use `RuntimeException` genérica para erros de negócio; crie exceções de domínio e trate no Livewire como validação/toast.
 - **Livewire:** `#[Locked]` para estado do servidor; valide tudo; não coloque regra de negócio no componente.
+- **Eventos/auditoria:** transições de domínio disparam `DomainActivity`; o listener `RecordDomainActivity` grava em `audit_logs` de forma best-effort (falha de auditoria não desfaz a transição). O Laravel descobre listeners em `app/Listeners` automaticamente — não registre o mesmo listener à mão.
+- **Observabilidade:** `AssignRequestId` propaga/gera `X-Request-Id`, adiciona o ID ao contexto de log e devolve o header na resposta.
 - **Models:** casts/fillable/relações; sem queries em views.
 - **Migrations:** sempre novas para mudanças; inclua backfill, `NOT NULL` e índices; teste o `down()` quando possível.
 - **Views:** escape sempre; `x-text`/`@js`; sem `{!! !!}`.
@@ -260,15 +263,16 @@ Antes de considerar uma tarefa concluída:
 
 ## 9. Armadilhas conhecidas
 
-- **README vs realidade:** o README fala SQLite em memória, mas o PHPUnit usa MySQL `animedoro_test`.
-- **Guard de testes:** `tests/TestCase.php` só bloqueia MySQL; SQLite em arquivo pode ser apagado por `RefreshDatabase`.
-- **`user_id` nullable:** dados antigos podem ficar órfãos; a migration de multiusuário não faz backfill.
+- **Guard de testes:** `tests/TestCase.php` só bloqueia MySQL; nunca aponte a suíte para SQLite em arquivo ou para o banco de desenvolvimento.
 - **SQL MySQL-only:** `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` exigem MySQL 8.0.13+; não há suporte a SQLite/PostgreSQL. Índices compostos em `animes`/`focus_sessions` são intencionais para consultas por `user_id`.
 - **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
 - **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
 - **Docker:** `docker-compose.yml` é local-only (`APP_DEBUG=true`, credenciais fracas, MySQL exposto). Produção usa `docker-compose.prod.yml` (non-root, TLS, sem portas de banco); não misture os dois.
 - **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle.
+- **Auditoria duplicada:** o Laravel 13 descobre listeners em `app/Listeners` automaticamente; registrar `DomainActivity` de novo em `AppServiceProvider` cria duas linhas por transição.
+- **CSP com nonce:** scripts inline novos precisam do `nonce` do `SecurityHeaders`/`Vite::cspNonce()`; prefira adicionar comportamento em `resources/js/app.js`.
+- **Reset de senha:** mantenha respostas genéricas e o throttle; não revele se o e-mail existe nem permita alterar o token pelo cliente.
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
 
 ---

@@ -77,8 +77,10 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 ### 🎨 Experiência Visual, Dashboard & Segurança
 - **4 Temas dinâmicos sem reload:** **Yūgen** (padrão), **Sakura**, **Ronin** e **Aurora** aplicados em tempo real via CSS Custom Properties e persistidos em `localStorage`.
 - **Ambientes contextuais:** A paleta de fundo reage ao estado atual (Repouso, Foco ou Recompensa), com toasts, modais de confirmação e layouts responsivos (cards horizontais no mobile e verticais no desktop).
-- **Dashboard:** Exibe tempo total de foco, episódios assistidos, animes concluídos (incluindo removidos) e taxa de conclusão de sessões, além de histórico paginado com duração, data e anime vinculado.
+- **Dashboard:** Exibe tempo total de foco, episódios assistidos, animes concluídos (removidos não contam) e taxa de conclusão de sessões, além de histórico paginado com duração, data e anime vinculado (o título de um anime removido é preservado no histórico).
 - **Multi-tenancy & Verificação:** Isolamento total de dados por usuário e acesso protegido por verificação de e-mail obrigatória (testável localmente via Mailpit).
+- **Conta & recuperação:** Login com "Esqueceu a senha?", envio de link por e-mail e redefinição com token de uso único, throttle e resposta genérica que não revela se o e-mail existe.
+- **Auditoria & observabilidade:** Transições de domínio (foco, recompensa e animes) gravam `audit_logs` de forma best-effort, e cada requisição recebe um `X-Request-Id` também injetado no contexto dos logs.
 
 ---
 
@@ -116,17 +118,20 @@ animedoro/
 │   └── nginx/default.conf
 └── src/
     ├── app/
-    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Login, Register
+    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Login, Register, ForgotPassword, ResetPassword
     │   ├── UseCases/
-    │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, CheckFocusEligibility
+    │   │   ├── Concerns/       # DispatchesDomainActivity (auditoria)
+    │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, SkipReward, CheckFocusEligibility
     │   │   ├── Anime/          # Search, SaveAnimeFromSearch, UpdateAnimeStatus, UpdateAnimeEpisode, Remove
     │   │   └── Dashboard/      # GetDashboardMetrics
+    │   ├── Events/             # DomainActivity
+    │   ├── Listeners/          # RecordDomainActivity (descoberto automaticamente)
     │   ├── Repositories/
     │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface
     │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository
     │   │   └── AniList/        # AniListAnimeApiRepository (provedor ativo)
     │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, timeout/retry e tratamento de erro)
-    │   ├── Models/             # Anime, FocusSession, User
+    │   ├── Models/             # Anime, FocusSession, User, AuditLog
     │   └── Providers/          # AppServiceProvider, RepositoryServiceProvider
     ├── database/
     │   ├── migrations/
@@ -148,7 +153,8 @@ animedoro/
 ### Tabelas Principais
 
 - **`animes`**: `user_id` (FK `users`, cascade), `mal_id` (`unique(user_id, mal_id)`), metadados locais (`title`, `title_english`, `image_url`, `synopsis`, `studio`, `release_date`, `score`), `total_episodes` (`null` quando desconhecido), `current_episode`, `previous_episode`, `status` (`plan_to_watch`, `watching`, `completed`, `dropped`), `deleted_at` (soft delete).
-- **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`.
+- **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`, `reward_claimed_at`, `reward_skipped_at`.
+- **`audit_logs`**: `user_id` (FK `users`, `nullOnDelete`), `event`, `subject_type`/`subject_id` (morph), `properties` (JSON), `created_at`; índices por usuário/data e por sujeito.
 
 > **Fórmula de Tempo Focado:** $\sum \max(0, (\text{ended\_at} - \text{started\_at}) - \text{total\_paused\_seconds})$ sobre sessões concluídas e canceladas.
 
@@ -157,6 +163,8 @@ animedoro/
 | Rota | Acesso / Middleware | Descrição |
 | :--- | :--- | :--- |
 | `GET /login`, `/register` | Visitante (`guest`) | Telas de entrada |
+| `GET /forgot-password` | Visitante (`guest`) | Solicitação de link de redefinição |
+| `GET /reset-password/{token}` | Visitante (`guest`) | Formulário de nova senha (token de uso único) |
 | `POST /logout` | Autenticado | Encerra a sessão |
 | `GET /email/verify` | Autenticado | Aviso e reenvio de confirmação de e-mail |
 | `GET /email/verify/{id}/{hash}` | Autenticado + link assinado | Confirma o e-mail |
@@ -180,6 +188,10 @@ animedoro/
 - **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
 - **Proteção da API externa:** A busca é limitada a 20 requisições por minuto por usuário/IP (`RateLimiter`) e o acesso à AniList usa timeout de 10s, retry com backoff e cache de 10 minutos.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
+- **Semântica de métricas e soft delete:** tempo focado usa o intervalo real menos pausas (sessões canceladas contam o tempo decorrido); episódios assistidos contam recompensas reivindicadas mesmo que o anime seja removido depois; animes removidos não contam como concluídos nem aparecem em sugestões, mas o histórico usa `withTrashed()` para preservar o título.
+- **Auditoria best-effort:** transições de domínio disparam `DomainActivity`; o listener grava `audit_logs` dentro da mesma requisição, mas uma falha de auditoria é logada e não desfaz a regra de negócio. Sem usuário autenticado (comandos/testes unitários) nada é gravado.
+- **Correlação de logs:** `AssignRequestId` aceita um `X-Request-Id` válido do proxy ou gera um UUID, injeta o valor no contexto de log e devolve o header na resposta; IDs recebidos são limitados a 64 caracteres.
+- **Reset de senha seguro:** pedidos e tentativas têm `RateLimiter`, a resposta é sempre genérica e o token é `#[Locked]` no componente Livewire, impedindo troca pelo cliente.
 - **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
 ---
@@ -259,12 +271,12 @@ docker-compose exec app php artisan test
 
 | Camada | Ferramentas | Escopo Coberto |
 | :--- | :--- | :--- |
-| **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio), transições de status e episódio, busca, elegibilidade e dashboard. |
+| **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
-| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, restauração de anime removido, isolamento entre usuários, acesso à home e verificação de e-mail com link assinado. |
-| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Register` e `Login`. |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado e reset de senha. |
+| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`. |
 
-Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação e asserções estritas com `Mockery::on()`.
+Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
 > **Destaque:** A comparação estrita em `Mockery::on()` durante os testes revelou na prática um bug sutil em que `diffInSeconds()` retornava `float` em vez de `int`.
 
@@ -279,7 +291,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
-- Não há recuperação de senha nem tela de configurações da conta.
+- Não há tela de configurações da conta.
 - Duração de foco fixa em 60 minutos.
 - Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` (window function) exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
 
@@ -289,6 +301,8 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 
 - [x] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
 - [x] **Deploy de Produção:** Compose separado, PHP-FPM non-root, TLS/HSTS, assets no build e SMTP configurável.
-- [ ] **Customização & Conta:** Duração de foco configurável, recuperação de senha e tela de conta.
+- [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
+- [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
+- [ ] **Customização & Conta:** Duração de foco configurável e tela de conta.
 - [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
 - [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.

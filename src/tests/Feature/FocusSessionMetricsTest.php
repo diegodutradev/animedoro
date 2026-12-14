@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Dashboard;
+use App\Models\Anime;
 use App\Models\FocusSession;
 use App\Models\User;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class FocusSessionMetricsTest extends TestCase
@@ -88,5 +91,67 @@ class FocusSessionMetricsTest extends TestCase
         $total = app(FocusSessionRepositoryInterface::class)->totalFocusMinutes();
 
         $this->assertSame(60, $total);
+    }
+
+    public function test_episodes_watched_counts_claimed_rewards_even_after_the_anime_is_removed(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 3,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'anime_id' => $anime->id,
+            'episode_watched' => 3,
+            'started_at' => now()->subHour(),
+            'ended_at' => now(),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+        ]);
+
+        // A recompensa foi de fato reivindicada; remover o anime depois não
+        // apaga o episódio assistido do histórico.
+        $anime->delete();
+
+        $repository = app(FocusSessionRepositoryInterface::class);
+
+        $this->assertSame(1, $repository->totalEpisodesWatched());
+        $this->assertSame(1, $repository->completedSessionsCount());
+    }
+
+    public function test_the_history_keeps_the_title_of_a_removed_anime(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime que sera removido',
+            'current_episode' => 3,
+            'total_episodes' => 12,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'anime_id' => $anime->id,
+            'episode_watched' => 3,
+            'started_at' => now()->subHour(),
+            'ended_at' => now(),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+        ]);
+
+        $anime->delete();
+
+        // withTrashed() preserva o contexto histórico sem recolocar o anime
+        // na biblioteca ou nas sugestões de recompensa.
+        Livewire::test(Dashboard::class)
+            ->assertSee('Anime que sera removido');
     }
 }
