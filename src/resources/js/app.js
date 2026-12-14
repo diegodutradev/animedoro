@@ -1,1 +1,126 @@
-//
+const themes = {
+    yugen: { name: 'Yūgen', ink: '12 12 20', focusDeep: '25 18 51', focusGlow: '139 127 255', rewardDeep: '46 21 8', rewardGlow: '255 178 56', paper: '242 236 227' },
+    sakura: { name: 'Sakura', ink: '20 12 18', focusDeep: '43 17 48', focusGlow: '232 160 196', rewardDeep: '51 16 24', rewardGlow: '255 122 147', paper: '247 237 242' },
+    ronin: { name: 'Ronin', ink: '10 10 12', focusDeep: '26 20 20', focusGlow: '196 83 74', rewardDeep: '43 13 13', rewardGlow: '255 71 87', paper: '237 234 230' },
+    aurora: { name: 'Aurora', ink: '8 17 26', focusDeep: '13 36 56', focusGlow: '79 209 232', rewardDeep: '26 13 56', rewardGlow: '184 79 232', paper: '232 244 248' },
+};
+
+window.THEMES = themes;
+
+window.applyTheme = function (key) {
+    const theme = themes[key] || themes.yugen;
+    const root = document.documentElement;
+
+    root.style.setProperty('--animedoro-ink', theme.ink);
+    root.style.setProperty('--animedoro-focus-deep', theme.focusDeep);
+    root.style.setProperty('--animedoro-focus-glow', theme.focusGlow);
+    root.style.setProperty('--animedoro-reward-deep', theme.rewardDeep);
+    root.style.setProperty('--animedoro-reward-glow', theme.rewardGlow);
+    root.style.setProperty('--animedoro-paper', theme.paper);
+    localStorage.setItem('animedoro-theme', key);
+};
+
+window.applyTheme(localStorage.getItem('animedoro-theme') || 'yugen');
+
+document.addEventListener('alpine:init', () => {
+    Alpine.store('theme', { state: 'idle' });
+
+    Alpine.data('animedoroTimer', () => ({
+        isPaused: false,
+        remaining: 0,
+        totalDuration: 0,
+        endsAt: null,
+        intervalId: null,
+        display: '--:--',
+
+        get progress() {
+            if (!this.totalDuration) return 0;
+            return Math.min(1, Math.max(0, 1 - (this.remaining / this.totalDuration)));
+        },
+
+        init() {
+            this.recalculate();
+            this.$wire.$watch('status', () => this.recalculate());
+            this.$wire.$watch('isPaused', () => this.recalculate());
+
+            this.intervalId = setInterval(() => this.tick(), 1000);
+            this.$cleanup(() => clearInterval(this.intervalId));
+        },
+
+        recalculate() {
+            const status = this.$wire.status;
+            Alpine.store('theme').state = status === 'in_progress' ? 'focus'
+                : status === 'awaiting_reward' ? 'reward'
+                : 'idle';
+
+            if (status !== 'in_progress' || !this.$wire.startedAt) {
+                document.title = 'Animedoro';
+                this.display = '--:--';
+                return;
+            }
+
+            this.isPaused = this.$wire.isPaused;
+            this.totalDuration = this.$wire.plannedMinutes * 60;
+            this.endsAt = new Date(this.$wire.startedAt).getTime()
+                + (this.$wire.plannedMinutes * 60 + this.$wire.totalPausedSeconds) * 1000;
+
+            const anchor = (this.isPaused && this.$wire.pausedAt)
+                ? new Date(this.$wire.pausedAt).getTime()
+                : Date.now();
+
+            this.remaining = Math.max(0, Math.round((this.endsAt - anchor) / 1000));
+            this.render();
+        },
+
+        tick() {
+            if (this.$wire.status !== 'in_progress' || this.isPaused) {
+                return;
+            }
+
+            this.remaining = Math.max(0, Math.round((this.endsAt - Date.now()) / 1000));
+            this.render();
+
+            if (this.remaining <= 0) {
+                this.playCompletionSound();
+                this.$wire.complete();
+            }
+        },
+
+        render() {
+            const m = Math.floor(this.remaining / 60).toString().padStart(2, '0');
+            const s = (this.remaining % 60).toString().padStart(2, '0');
+            this.display = `${m}:${s}`;
+            document.title = this.isPaused ? `⏸ ${this.display} · Animedoro` : `${this.display} · Animedoro`;
+        },
+
+        playCompletionSound() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            [0, 0.3].forEach((delay) => {
+                const oscillator = ctx.createOscillator();
+                const gain = ctx.createGain();
+                oscillator.connect(gain);
+                gain.connect(ctx.destination);
+                oscillator.frequency.value = 880;
+                gain.gain.setValueAtTime(0.2, ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.4);
+                oscillator.start(ctx.currentTime + delay);
+                oscillator.stop(ctx.currentTime + delay + 0.4);
+            });
+        },
+    }));
+});
+
+document.addEventListener('alpine:initialized', () => {
+    const notice = document.getElementById('animedoro-notice');
+
+    if (!notice) {
+        return;
+    }
+
+    window.dispatchEvent(new CustomEvent('toast', {
+        detail: {
+            message: notice.dataset.message,
+            type: notice.dataset.type || 'info',
+        },
+    }));
+});

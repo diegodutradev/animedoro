@@ -33,16 +33,16 @@
                 <div x-show="themeOpen" x-cloak @click.outside="themeOpen = false" x-transition
                      class="mt-2 inline-flex flex-wrap justify-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2">
                     <button @click="applyTheme('yugen'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full" style="background:#8B7FFF"></span> Yūgen
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#8B7FFF]"></span> Yūgen
                     </button>
                     <button @click="applyTheme('sakura'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full" style="background:#E8A0C4"></span> Sakura
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#E8A0C4]"></span> Sakura
                     </button>
                     <button @click="applyTheme('ronin'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full" style="background:#FF4757"></span> Ronin
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#FF4757]"></span> Ronin
                     </button>
                     <button @click="applyTheme('aurora'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full" style="background:#4FD1E8"></span> Aurora
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#4FD1E8]"></span> Aurora
                     </button>
                 </div>
             </div>
@@ -54,10 +54,9 @@
                 <svg class="w-56 h-56 sm:w-72 sm:h-72 -rotate-90" viewBox="0 0 200 200">
                     <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" class="stroke-white/10" />
                     <circle cx="100" cy="100" r="90" stroke-width="6" fill="none" stroke-linecap="round"
-                            class="{{ $isPaused ? 'stroke-white/30' : 'stroke-focus-glow' }}"
+                            class="{{ $isPaused ? 'stroke-white/30' : 'stroke-focus-glow' }} timer-ring"
                             stroke-dasharray="565.48"
-                            x-bind:stroke-dashoffset="565.48 * (1 - progress)"
-                            style="transition: stroke-dashoffset 1s linear, stroke 500ms ease;" />
+                            x-bind:stroke-dashoffset="565.48 * (1 - progress)" />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
                     <p class="font-timer text-4xl sm:text-5xl font-bold tabular-nums" x-text="display"></p>
@@ -139,91 +138,4 @@
         </div>
     @endif
 
-    <script>
-        document.addEventListener('alpine:init', () => {
-            Alpine.data('animedoroTimer', () => ({
-                isPaused: false,
-                remaining: 0,
-                totalDuration: 0,
-                endsAt: null,
-                intervalId: null,
-                display: '--:--',
-
-                get progress() {
-                    if (!this.totalDuration) return 0;
-                    return Math.min(1, Math.max(0, 1 - (this.remaining / this.totalDuration)));
-                },
-
-                init() {
-                    this.recalculate();
-                    this.$wire.$watch('status', () => this.recalculate());
-                    this.$wire.$watch('isPaused', () => this.recalculate());
-
-                    this.intervalId = setInterval(() => this.tick(), 1000);
-                    this.$cleanup(() => clearInterval(this.intervalId));
-                },
-
-                recalculate() {
-                    const status = this.$wire.status;
-                    Alpine.store('theme').state = status === 'in_progress' ? 'focus'
-                        : status === 'awaiting_reward' ? 'reward'
-                        : 'idle';
-
-                    if (status !== 'in_progress' || !this.$wire.startedAt) {
-                        document.title = 'Animedoro';
-                        this.display = '--:--';
-                        return;
-                    }
-
-                    this.isPaused = this.$wire.isPaused;
-                    this.totalDuration = this.$wire.plannedMinutes * 60;
-                    this.endsAt = new Date(this.$wire.startedAt).getTime()
-                        + (this.$wire.plannedMinutes * 60 + this.$wire.totalPausedSeconds) * 1000;
-
-                    const anchor = (this.isPaused && this.$wire.pausedAt)
-                        ? new Date(this.$wire.pausedAt).getTime()
-                        : Date.now();
-
-                    this.remaining = Math.max(0, Math.round((this.endsAt - anchor) / 1000));
-                    this.render();
-                },
-
-                tick() {
-                    if (this.$wire.status !== 'in_progress' || this.isPaused) {
-                        return;
-                    }
-
-                    this.remaining = Math.max(0, Math.round((this.endsAt - Date.now()) / 1000));
-                    this.render();
-
-                    if (this.remaining <= 0) {
-                        this.playCompletionSound();
-                        this.$wire.complete();
-                    }
-                },
-
-                render() {
-                    const m = Math.floor(this.remaining / 60).toString().padStart(2, '0');
-                    const s = (this.remaining % 60).toString().padStart(2, '0');
-                    this.display = `${m}:${s}`;
-                    document.title = this.isPaused ? `⏸ ${this.display} · Animedoro` : `${this.display} · Animedoro`;
-                },
-
-                playCompletionSound() {
-                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                    [0, 0.3].forEach((delay) => {
-                        const oscillator = ctx.createOscillator();
-                        const gain = ctx.createGain();
-                        oscillator.connect(gain);
-                        gain.connect(ctx.destination);
-                        oscillator.frequency.value = 880;
-                        gain.gain.setValueAtTime(0.2, ctx.currentTime + delay);
-                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.4);
-                        oscillator.start(ctx.currentTime + delay);
-                        oscillator.stop(ctx.currentTime + delay + 0.4);
-                    });
-                },
-            }));
-        });
-    </script>
 </div>

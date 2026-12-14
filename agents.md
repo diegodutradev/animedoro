@@ -162,8 +162,10 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 - Use `{{ }}`, `x-text` e `@js`. **Nunca** use `{!! !!}` ou `x-html` com dados de usuário/API.
 - Não interpole dados externos em HTML, atributos de evento ou JavaScript sem escape.
-- Prefira Vite e assets locais. O CDN do Tailwind atual não tem SRI/CSP e é um risco de supply chain.
-- Adicione CSP, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors` e `Referrer-Policy`.
+- Assets são compilados pelo Vite e servidos localmente; não reintroduza CDNs de Tailwind/fontes.
+- `SecurityHeaders` aplica CSP com nonce em toda resposta `web`. Alpine exige `'unsafe-eval'`; scripts inline novos precisam de `nonce="{{ Vite::cspNonce() }}"` ou devem ir para `resources/js/app.js`.
+- A CSP permite imagens `https:` (capas da AniList), mas `connect-src` fica restrito à própria origem.
+- Mantenha `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy` no middleware.
 
 ### 5.4 Banco e SQL
 
@@ -206,7 +208,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 ### P2 — Médio prazo
 
 - [x] **M6 — Testes e CI.** Corrigido em 13/12/2026: workflow `.github/workflows/ci.yml` com MySQL 8.4, PHP 8.3, `composer install`, `pint --test`, `composer audit`, `php artisan test` e job de frontend com Node 22 + `npm ci`/`npm run build`. Baseline do Pint normalizado (`95 arquivos`) e `src/package-lock.json` adicionado.
-- [ ] **M7 — Assets/CSP.** Migrar para Vite, remover CDN, auto-hospedar fontes, adicionar headers de segurança.
+- [x] **M7 — Assets/CSP.** Corrigido em 13/12/2026: Tailwind 4 e tema movidos para `resources/css/app.css` (`@theme inline`), scripts/Alpine no bundle Vite, fontes (Instrument Sans, Space Grotesk, JetBrains Mono) baixadas no build via Bunny e servidas localmente, sem CDN em runtime. `SecurityHeaders` adiciona CSP com nonce + `unsafe-eval` (exigido pelo Alpine), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. Testes de headers, nonce e ausência de CDNs; validado no navegador com Livewire.
 - [ ] **M9 — Busca externa.** Throttle por usuário/IP, timeout/backoff, remover Jikan legado.
 - [ ] **M11 — Portabilidade/índices.** Substituir `FIELD`/`TIMESTAMPDIFF` por alternativas portáveis ou documentar MySQL; adicionar índices compostos.
 - [ ] **M12 — Docker de produção.** Compose separado, `APP_DEBUG=false`, secrets, non-root, portas internas, HTTPS.

@@ -6,6 +6,15 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Os testes não precisam do manifest do Vite; sem isso, qualquer
+        // layout que use @vite falharia em CI antes do build do frontend.
+        $this->withoutVite();
+    }
+
     protected function setUpTraits()
     {
         $this->guardAgainstUnsafeTestDatabase();

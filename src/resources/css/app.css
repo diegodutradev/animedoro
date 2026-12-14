@@ -3,9 +3,37 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/*
+ * Cores em variáveis "cruas" (canais RGB) para os temas poderem ser
+ * trocados em tempo de execução sem depender do CDN do Tailwind.
+ */
+:root {
+    --animedoro-ink: 12 12 20;
+    --animedoro-focus-deep: 25 18 51;
+    --animedoro-focus-glow: 139 127 255;
+    --animedoro-reward-deep: 46 21 8;
+    --animedoro-reward-glow: 255 178 56;
+    --animedoro-paper: 242 236 227;
 }
 
-@import "tailwindcss";
+@theme inline {
+    --color-ink: rgb(var(--animedoro-ink));
+    --color-focus-deep: rgb(var(--animedoro-focus-deep));
+    --color-focus-glow: rgb(var(--animedoro-focus-glow));
+    --color-reward-deep: rgb(var(--animedoro-reward-deep));
+    --color-reward-glow: rgb(var(--animedoro-reward-glow));
+    --color-paper: rgb(var(--animedoro-paper));
+
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-timer: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+.timer-ring {
+    transition: stroke-dashoffset 1s linear, stroke 500ms ease;
+}

@@ -51,11 +51,11 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 | Camada | Tecnologias |
 | :--- | :--- |
 | **Backend** | PHP 8.3, Laravel 13 |
-| **Frontend** | Livewire 3, Alpine.js, Tailwind CSS (via CDN, zero build step) |
+| **Frontend** | Livewire 3, Alpine.js, Tailwind CSS 4 (Vite), fontes self-hosted |
 | **Banco de Dados** | MySQL 8.4 |
 | **API Externa** | [AniList GraphQL API](https://docs.anilist.co) |
 | **Infraestrutura** | Docker Compose (PHP-FPM, Nginx, MySQL, Mailpit) |
-| **Qualidade & Testes** | PHPUnit, Mockery, `Http::fake()`, `Livewire::test()`, SQLite in-memory |
+| **Qualidade & Testes** | PHPUnit, Mockery, `Http::fake()`, `Livewire::test()`, MySQL `animedoro_test` |
 
 ---
 
@@ -180,20 +180,26 @@ animedoro/
 - **Prevenção de memory leaks no frontend:** Todo `setInterval` registrado no Alpine possui hook `$cleanup()`, evitando "timers zumbis" escrevendo no título da aba após trocas de estado.
 - **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
-- **Variáveis CSS e flash messages:** Cores usam `rgb(var(--color-x) / <alpha-value>)` alteradas via Alpine sem reload (com Tailwind via CDN aceito como trade-off de simplicidade no ambiente local). Mensagens flash entre redirects disparam o toast em `alpine:initialized`.
+- **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
 ---
 
 ## 🚀 Como Rodar Localmente
 
-**Pré-requisitos:** Docker e Docker Compose instalados.
+**Pré-requisitos:** Docker, Docker Compose e Node.js 22+ (para o build do frontend).
 
 ```bash
 # 1. Clone o repositório
 git clone https://github.com/seu-usuario/animedoro.git
 cd animedoro
 
-# 2. Suba os containers (o entrypoint configura Laravel, .env, chave e migrations automaticamente)
+# 2. Instale as dependências e gere os assets (Tailwind + fontes self-hosted)
+cd src
+npm ci
+npm run build
+cd ..
+
+# 3. Suba os containers (o entrypoint configura Laravel, .env, chave e migrations automaticamente)
 docker-compose up --build
 ```
 
@@ -218,7 +224,7 @@ docker-compose logs -f app                          # Acompanha os logs do Larav
 
 ## 🧪 Testes
 
-A suíte roda isoladamente em **SQLite em memória**, sem afetar o banco MySQL de desenvolvimento:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento:
 
 ```bash
 docker-compose exec app php artisan test
@@ -244,7 +250,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - Credenciais do MySQL e `APP_DEBUG=true` estão fixos no `docker-compose.yml`.
 - `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh` por conveniência de desenvolvimento.
 - Envio de e-mails utiliza Mailpit; em produção exige um provedor SMTP real.
-- Tailwind via CDN não faz purge de CSS; o ideal para produção é migrar para Vite.
+- Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
 - Não há recuperação de senha nem tela de configurações da conta.
 - Duração de foco fixa em 60 minutos.
@@ -254,8 +260,8 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 
 ## 🗺 Roadmap & Próximos Passos
 
-- [ ] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
-- [ ] **Build de Produção:** Migrar assets para Vite, configurar SMTP real, variáveis de ambiente seguras e HTTPS.
+- [x] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
+- [x] **Build de Produção (frontend):** Assets via Vite, fontes self-hosted e CSP. SMTP real e HTTPS ainda pendentes.
 - [ ] **Customização & Conta:** Duração de foco configurável, recuperação de senha e tela de conta.
 - [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary`, `AnimeSearch` e `Dashboard`.
 - [ ] **Limpeza:** Remover o código legado da Jikan.

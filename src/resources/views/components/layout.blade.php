@@ -57,22 +57,13 @@
         </template>
     </div>
 
-    <script>
-        document.addEventListener('alpine:init', () => {
-            Alpine.store('theme', { state: 'idle' });
-        });
-    </script>
-
     @livewireScripts
 
     @if (session('notice'))
-        <script>
-            document.addEventListener('alpine:initialized', () => {
-                window.dispatchEvent(new CustomEvent('toast', {
-                    detail: { message: @js(session('notice')), type: @js(session('notice_type', 'info')) }
-                }));
-            });
-        </script>
+        <div id="animedoro-notice"
+             data-message="{{ session('notice') }}"
+             data-type="{{ session('notice_type', 'info') }}"
+             hidden></div>
     @endif
 </body>
 </html>

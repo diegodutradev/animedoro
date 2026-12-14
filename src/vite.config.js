@@ -8,9 +8,19 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
+            // Fontes baixadas no build e servidas pelo próprio app (sem CDN).
             fonts: [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
+                    optimizedFallbacks: false,
+                }),
+                bunny('Space Grotesk', {
+                    weights: [500, 600, 700],
+                    optimizedFallbacks: false,
+                }),
+                bunny('JetBrains Mono', {
+                    weights: [500, 700],
+                    optimizedFallbacks: false,
                 }),
             ],
         }),
