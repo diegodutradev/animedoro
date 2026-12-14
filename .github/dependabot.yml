@@ -8,10 +8,30 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # Grupos só com minor/patch: um major quebrado não pode bloquear
+      # as atualizações seguras que vieram no mesmo PR.
       laravel:
         patterns:
           - "laravel/*"
+        update-types:
+          - minor
+          - patch
+      livewire:
+        patterns:
           - "livewire/*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Livewire 4 é uma migração planejada, não um bump automático.
+      # O teste do middleware `verified` no update falha no Livewire 4.
+      - dependency-name: "livewire/livewire"
+        update-types:
+          - version-update:semver-major
+      # PHPUnit 13 exige PHP >= 8.4.1; o projeto e o CI usam PHP 8.3.
+      - dependency-name: "phpunit/phpunit"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: npm
     directory: /src
@@ -23,6 +43,9 @@ updates:
       frontend:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
@@ -33,3 +56,6 @@ updates:
       actions:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch

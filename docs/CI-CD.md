@@ -98,6 +98,12 @@ curl -fsS "https://$APP_DOMAIN/"   # healthcheck real
 Se o site não responder, o job falha. O `update.sh` já faz backup antes de
 puxar código novo, porque migrations podem alterar o schema.
 
+O `concurrency` fica **no job `deploy`**, não no workflow. Se estivesse no
+topo, os preflights de vários PRs abertos ao mesmo tempo entrariam na mesma
+fila e seriam cancelados entre si — foi o que aconteceu quando o Dependabot
+abriu várias PRs de uma vez. Preflight é validação de PR e deve rodar sempre;
+só o deploy real precisa de fila exclusiva.
+
 ### Por que o deploy espera o CI
 
 Deployar código vermelho é a forma mais rápida de derrubar produção. O
@@ -221,12 +227,39 @@ os casos.
 
 ---
 
-## 9. Dependabot
+## 9. Dependabot e atualizações de dependências
 
 `.github/dependabot.yml` abre PRs semanais para Composer, npm e GitHub Actions.
 Cada PR roda o CI. Revise, veja o verde e mergeie.
 
-Isso mantém `composer audit` limpo e evita acumular dívida de dependência.
+### Grupos só com minor/patch
+
+Os grupos (`laravel`, `livewire`, `frontend`, `actions`) usam
+`update-types: [minor, patch]`. Atualizações **major** abrem PRs separadas.
+Isso evita o problema clássico: um major quebrado bloqueia um grupo inteiro
+que também trazia patches seguros.
+
+### Majors ignorados de propósito
+
+| Dependência | Motivo | Quando revisar |
+| :--- | :--- | :--- |
+| `livewire/livewire` 4.x | Migração com breaking changes; o teste do middleware `verified` no update falha | Em uma branch dedicada, depois das features atuais |
+| `phpunit/phpunit` 13.x | Exige PHP >= 8.4.1; o projeto e o CI usam PHP 8.3 | Depois de subir a imagem e o CI para PHP 8.4 |
+
+O Dependabot continua atualizando essas dependências dentro do major atual
+(3.x do Livewire, 12.x do PHPUnit). Para liberar um major no futuro, remova a
+regra `ignore` correspondente e faça a migração em uma PR própria.
+
+### O que fazer com um PR vermelho
+
+1. Leia o step que falhou.
+2. Se for um major incompatível, **feche o PR** (botão "Close pull request" ou
+   comentário `@dependabot close`). Não mergeie "só para ver".
+3. Se for um patch que quebrou, investigue: o CI achou uma regressão real.
+4. Nunca desative o CI para fazer um PR passar.
+
+Isso mantém `composer audit` limpo e evita acumular dívida de dependência sem
+transformar atualização automática em aposta.
 
 ---
 
