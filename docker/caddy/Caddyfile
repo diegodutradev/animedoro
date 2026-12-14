@@ -1,21 +1,24 @@
 {
-    # HTTP/3 opcional; o proxy interno continua sendo HTTP para o Nginx.
-    servers {
-        protocols h1 h2 h3
-    }
+	# HTTP/3 opcional; o proxy interno continua sendo HTTP para o Nginx.
+	servers {
+		protocols h1 h2 h3
+	}
 }
 
 {$APP_DOMAIN} {
-    encode zstd gzip
+	encode zstd gzip
 
-    reverse_proxy nginx:80
+	reverse_proxy nginx:80
 
-    header {
-        -Server
-    }
+	header {
+		-Server
+		# HSTS: o navegador passa a exigir HTTPS neste domínio por 1 ano.
+		# Não use "preload" sem entender as consequências (é difícil reverter).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
 
-    log {
-        output stdout
-        format console
-    }
+	log {
+		output stdout
+		format console
+	}
 }
