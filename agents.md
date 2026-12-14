@@ -12,6 +12,8 @@
 - **Stack:** PHP 8.3, Laravel 13, Livewire 3, MySQL 8.4, Tailwind/Vite, Docker Compose.
 - **Código da aplicação:** `src/`
 - **Infra local:** `docker-compose.yml`, `docker/`
+- **Deploy:** VPS única (Hostinger KVM 1 recomendada; Oracle Always Free como alternativa) com `docker-compose.vps.yml`; guia em `docs/DEPLOY.md`.
+- **CI/CD:** `.github/workflows/ci.yml` + `deploy.yml`; guia em `docs/CI-CD.md`.
 - **Autenticação:** sessão (`web`) + e-mail verificado (`MustVerifyEmail`).
 - **Multiusuário:** todo dado de anime/sessão pertence a um `user_id`.
 
@@ -43,6 +45,9 @@ npm run build
 
 # Produção (stack separada, TLS e non-root)
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+
+# VPS única (Caddy + Nginx + app + MySQL)
+docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 ```
 
 **Atenção:**
@@ -53,6 +58,31 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
 - O baseline do Pint está normalizado (`pint --test` passa em 112 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
+
+### Fluxo de trabalho (branches e PRs)
+
+Mesmo trabalhando sozinho, cada mudança entra por branch + pull request:
+
+```bash
+git checkout main && git pull
+git checkout -b feat/nome-curto
+# ... commits pequenos ...
+git push -u origin feat/nome-curto
+# abra o PR no GitHub, espere o CI e use "Squash and merge"
+git checkout main && git pull
+```
+
+- Prefixos: `feat/`, `fix/`, `chore/`, `docs/`.
+- A `main` é protegida por **status checks** (`PHP (testes, Pint e audit)` e `Frontend (build)`), não por aprovação. O GitHub não permite aprovar o próprio PR e uma pessoa sozinha **não precisa de segunda conta** para mergear.
+- Use **Squash and merge** e apague a branch depois.
+- Nunca commite direto na `main` depois de ativar a proteção.
+
+### CI/CD
+
+- `ci.yml`: testes, Pint, `composer audit` e build do frontend em todo push/PR, com MySQL 8.4 como service container.
+- `deploy.yml`: o job `preflight` valida scripts, compose e Caddyfile em todo PR; o job `deploy` só roda após CI verde na `main` e com `DEPLOY_ENABLED=true`, usando `VPS_HOST`, `VPS_USER` e `VPS_SSH_KEY`.
+- `dependabot.yml`: PRs semanais de Composer, npm e GitHub Actions.
+- Guia completo: `docs/CI-CD.md`.
 
 ---
 
@@ -182,7 +212,9 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 - Laravel/Livewire/Pint foram atualizados em 13/12/2026 e `composer audit` está limpo. Rode `composer audit` no CI para manter isso.
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
-- Para uma VPS única (Oracle Always Free), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY_ORACLE.md`.
+- Para uma VPS única (Hostinger ou Oracle), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY.md`.
+- CI roda em `.github/workflows/ci.yml`; o deploy em `deploy.yml` só executa após CI verde na `main` e com `DEPLOY_ENABLED=true`. Detalhes em `docs/CI-CD.md`.
+- **Nunca defina `MAIL_SCHEME`**: o Symfony Mailer aceita `smtp`/`smtps` e escolhe pelo porto (587/465). O valor `tls` quebra o envio com `UnsupportedSchemeException`.
 - `TrustProxies` confia apenas nas faixas privadas do Docker; não troque por `*` sem garantir que o PHP-FPM nunca seja exposto diretamente.
 - Nunca commite `.env`, chaves ou credenciais.
 - Em produção: `APP_DEBUG=false`, HTTPS, cookies `Secure`, secrets e usuário não-root.
@@ -226,6 +258,11 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **Observabilidade e logs estruturados.** Corrigido em 14/12/2026: middleware `AssignRequestId` gera ou propaga `X-Request-Id`, injeta `request_id` no contexto de log e devolve o header; IDs recebidos são validados e limitados a 64 caracteres. Testes de geração, propagação, rejeição e contexto.
 - [x] **Revisão de semântica de métricas e soft delete.** Corrigido em 14/12/2026: semântica documentada em AGENTS/README; testes confirmam que episódios reivindicados permanecem contados após remover o anime, que animes removidos não contam como concluídos e que o histórico preserva o título via `withTrashed()`.
 - [x] **Limpeza de código morto e documentação.** Corrigido em 14/12/2026: removidos `src/README.md` (duplicata desatualizada) e `welcome.blade.php` (view padrão sem rota); README/AGENTS atualizados com M12, P3, semântica de métricas e armadilhas vigentes.
+
+### P4 — Produto (em andamento)
+
+- [ ] **Perfil.** Rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash.
+- [ ] **Ranking mensal.** Pontuação = sessões concluídas + episódios reivindicados no mês (atribuídos pelo `ended_at`). Só `completed`; apenas usuários verificados (isso exclui a conta técnica legada); opt-out por `show_in_ranking`; nome completo; top 50 + posição do usuário; bordas do mês em `America/Sao_Paulo`; cache de 5 min e índice `focus_sessions(status, ended_at)`. Consulta cross-user vive em `LeaderboardRepository`, separada do repositório escopado por usuário.
 
 ---
 
@@ -276,6 +313,10 @@ Antes de considerar uma tarefa concluída:
 - **CSP com nonce:** scripts inline novos precisam do `nonce` do `SecurityHeaders`/`Vite::cspNonce()`; prefira adicionar comportamento em `resources/js/app.js`.
 - **Reset de senha:** mantenha respostas genéricas e o throttle; não revele se o e-mail existe nem permita alterar o token pelo cliente.
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
+- **`MAIL_SCHEME`:** nunca defina `tls`; o Symfony Mailer aceita `smtp` (587) e `smtps` (465) e escolhe pelo porto. Com `tls`, o cadastro falha em `UnsupportedSchemeException`.
+- **Deploy automático:** o job `deploy` do `deploy.yml` é gated por `DEPLOY_ENABLED=true` e só roda após CI verde na `main`; sem a variável ele fica `skipped`. Não remova o gate para "testar" em produção.
+- **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; o envio da verificação acontece **fora** da transação. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
+- **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view.
 
 ---
 
@@ -285,3 +326,4 @@ Antes de considerar uma tarefa concluída:
 2. Se uma decisão de produto mudar (ex.: tempo parcial de sessão cancelada), atualize as invariantes.
 3. Não copie a auditoria inteira para cá; mantenha o documento curto e acionável.
 4. Adicione novas armadilhas e comandos conforme o projeto evoluir.
+5. Mudanças entram por branch + PR; ao mergear, atualize este documento e o README na mesma PR quando a decisão mudar.
