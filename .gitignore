@@ -1,0 +1,13 @@
+# Ambiente
+.env
+.env.prod
+.env.production
+
+# Certificados TLS locais (nunca commitar)
+docker/nginx/certs/*.pem
+docker/nginx/certs/*.key
+docker/nginx/certs/*.crt
+
+# Artefatos locais
+.DS_Store
+Thumbs.db

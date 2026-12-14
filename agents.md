@@ -40,14 +40,17 @@ docker compose exec app composer audit
 # Frontend (no host, requer Node)
 npm install
 npm run build
+
+# Produção (stack separada, TLS e non-root)
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
 **Atenção:**
 
-- Os testes usam MySQL `animedoro_test` (`src/phpunit.xml`), apesar de o README afirmar SQLite em memória. A documentação está desatualizada.
+- Os testes usam MySQL `animedoro_test` (`src/phpunit.xml`); não há suporte a SQLite.
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
-- O container `app` não inclui Node; o build de frontend deve rodar no host ou em um container Node separado.
+- No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
 - O baseline do Pint está normalizado (`pint --test` passa em 95 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
@@ -177,7 +180,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 ### 5.5 Dependências e infra
 
 - Laravel/Livewire/Pint foram atualizados em 13/12/2026 e `composer audit` está limpo. Rode `composer audit` no CI para manter isso.
-- `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Não reutilize em produção.
+- `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
 - Nunca commite `.env`, chaves ou credenciais.
 - Em produção: `APP_DEBUG=false`, HTTPS, cookies `Secure`, secrets e usuário não-root.
 
@@ -211,7 +214,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **M7 — Assets/CSP.** Corrigido em 13/12/2026: Tailwind 4 e tema movidos para `resources/css/app.css` (`@theme inline`), scripts/Alpine no bundle Vite, fontes (Instrument Sans, Space Grotesk, JetBrains Mono) baixadas no build via Bunny e servidas localmente, sem CDN em runtime. `SecurityHeaders` adiciona CSP com nonce + `unsafe-eval` (exigido pelo Alpine), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. Testes de headers, nonce e ausência de CDNs; validado no navegador com Livewire.
 - [x] **M9 — Busca externa.** Corrigido em 13/12/2026: `AnimeSearch` aplica `RateLimiter` de 20 buscas/minuto por usuário/IP (toast de aviso ao exceder); `AniListApiService` mantém timeout de 10s, retry com backoff e cache de 10/30 minutos; `JikanApiService`, `JikanAnimeApiRepository` e o teste legado foram removidos. Testes: busca dentro do limite, bloqueio após 20 tentativas e isolamento do limite por usuário.
 - [x] **M11 — Portabilidade/índices.** Corrigido em 13/12/2026: decisão de manter MySQL 8.4 documentada (README/AGENTS); `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` são explicitamente MySQL-only. Migration adiciona índices compostos `animes(user_id, status)`, `focus_sessions(user_id, status, started_at)` e `focus_sessions(user_id, status, ended_at)`, com rollback e teste de existência.
-- [ ] **M12 — Docker de produção.** Compose separado, `APP_DEBUG=false`, secrets, non-root, portas internas, HTTPS.
+- [x] **M12 — Docker de produção.** Corrigido em 13/12/2026: `docker-compose.prod.yml` separado, `Dockerfile.prod` multistage com PHP-FPM non-root (uid 10001) e `cap_drop: ALL`, assets compilados na imagem, Nginx com TLS 1.2/1.3 + HSTS e redirect HTTP→HTTPS, MySQL/app sem portas publicadas, segredos via `.env.prod` (template `.env.prod.example`) e `RUN_MIGRATIONS` configurável. A stack de desenvolvimento permanece inalterada.
 
 ### P3 — Backlog
 
@@ -264,7 +267,7 @@ Antes de considerar uma tarefa concluída:
 - **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
 - **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
-- **Docker:** compose atual é de desenvolvimento; não usar como base de produção.
+- **Docker:** `docker-compose.yml` é local-only (`APP_DEBUG=true`, credenciais fracas, MySQL exposto). Produção usa `docker-compose.prod.yml` (non-root, TLS, sem portas de banco); não misture os dois.
 - **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle.
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
 

@@ -1,0 +1,18 @@
+# Contexto enxuto e sem segredos/artefatos locais.
+.git
+.gitignore
+**/.env
+**/.env.*
+!**/.env.prod.example
+src/node_modules
+src/vendor
+src/public/build
+src/.phpunit.result.cache
+src/bootstrap/cache/*
+src/storage/logs/*
+src/storage/framework/cache/*
+src/storage/framework/sessions/*
+src/storage/framework/views/*
+docker/nginx/certs/*.pem
+docker/nginx/certs/*.key
+docker/nginx/certs/*.crt

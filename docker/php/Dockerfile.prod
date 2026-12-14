@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1.7
+
+# 1. Assets: Tailwind, fontes self-hosted e bundles do Vite.
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY src/package.json src/package-lock.json ./
+RUN npm ci
+COPY src/vite.config.js ./
+COPY src/resources ./resources
+RUN npm run build
+
+# 2. Dependências PHP sem dev e com autoload otimizado.
+FROM php:8.3-fpm-alpine AS vendor
+RUN apk add --no-cache \
+        git \
+        unzip \
+        libpng-dev \
+        libzip-dev \
+        oniguruma-dev \
+    && docker-php-ext-install pdo_mysql mbstring zip gd bcmath
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY src/composer.json src/composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+COPY src ./
+RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts
+
+# 3. Runtime mínimo, rodando como usuário sem privilégios.
+FROM php:8.3-fpm-alpine AS runtime
+
+RUN apk add --no-cache \
+        bash \
+        unzip \
+        libpng-dev \
+        libzip-dev \
+        oniguruma-dev \
+    && docker-php-ext-install pdo_mysql mbstring zip gd bcmath \
+    && addgroup -g 10001 -S animedoro \
+    && adduser -u 10001 -S -G animedoro animedoro
+
+WORKDIR /var/www/html
+
+COPY --from=vendor --chown=animedoro:animedoro /app ./
+COPY --from=assets --chown=animedoro:animedoro /app/public/build ./public/build
+COPY docker/php/entrypoint.prod.sh /usr/local/bin/entrypoint.sh
+COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/99-animedoro.ini
+
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache \
+    && chown -R animedoro:animedoro storage bootstrap/cache
+
+USER animedoro
+
+EXPOSE 9000
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]

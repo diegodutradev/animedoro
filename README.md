@@ -222,6 +222,33 @@ docker-compose logs -f app                          # Acompanha os logs do Larav
 
 ---
 
+## 🐳 Deploy de Produção
+
+A stack de produção fica em `docker-compose.prod.yml` e não reutiliza o compose de desenvolvimento:
+
+- PHP-FPM roda como usuário sem privilégios (uid 10001) e com `cap_drop: ALL`;
+- Nginx termina TLS (TLS 1.2/1.3 + HSTS) e redireciona HTTP para HTTPS;
+- MySQL e aplicação ficam apenas na rede interna; só 80/443 são publicados;
+- Assets são compilados dentro das imagens (estágio Node), sem depender do host;
+- `APP_DEBUG=false`, sessões/cache no banco e cookies `Secure`.
+
+```bash
+cp .env.prod.example .env.prod
+# Preencha APP_KEY, APP_URL, DB_* e MAIL_* no .env.prod.
+
+# Gere a APP_KEY, se necessário:
+php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
+
+# Coloque fullchain.pem e privkey.pem em docker/nginx/certs (veja o README da pasta).
+docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+
+docker-compose -f docker-compose.prod.yml --env-file .env.prod logs -f app
+```
+
+As migrations rodam no entrypoint quando `RUN_MIGRATIONS=true`. Em múltiplas réplicas, defina `RUN_MIGRATIONS=false` e execute `php artisan migrate --force` em um passo separado do deploy.
+
+---
+
 ## 🧪 Testes
 
 A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento:
@@ -247,9 +274,9 @@ Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matem
 
 O projeto foi desenhado para uso local. Antes de um deploy em produção, é necessário revisar:
 
-- Credenciais do MySQL e `APP_DEBUG=true` estão fixos no `docker-compose.yml`.
-- `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh` por conveniência de desenvolvimento.
-- Envio de e-mails utiliza Mailpit; em produção exige um provedor SMTP real.
+- O `docker-compose.yml` é **local-only** (`APP_DEBUG=true`, credenciais fracas e MySQL exposto); produção usa `docker-compose.prod.yml` com segredos via `.env.prod`.
+- No ambiente local, `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh`; a imagem de produção roda como uid 10001 com permissões restritas.
+- O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
 - Não há recuperação de senha nem tela de configurações da conta.
@@ -261,7 +288,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 ## 🗺 Roadmap & Próximos Passos
 
 - [x] **CI/CD:** Pipeline rodando a suíte de testes a cada push.
-- [x] **Build de Produção (frontend):** Assets via Vite, fontes self-hosted e CSP. SMTP real e HTTPS ainda pendentes.
+- [x] **Deploy de Produção:** Compose separado, PHP-FPM non-root, TLS/HSTS, assets no build e SMTP configurável.
 - [ ] **Customização & Conta:** Duração de foco configurável, recuperação de senha e tela de conta.
 - [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
 - [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.
