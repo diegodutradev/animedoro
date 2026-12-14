@@ -6,7 +6,10 @@
             @error('email') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
         </div>
         <div>
-            <label class="block text-sm text-paper/60 mb-1.5">Senha</label>
+            <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-sm text-paper/60">Senha</label>
+                <a href="{{ route('password.request') }}" class="text-xs text-focus-glow hover:underline">Esqueceu a senha?</a>
+            </div>
             <input type="password" wire:model="password" class="w-full rounded-lg bg-black/20 border border-white/10 text-paper px-4 py-2.5 focus:border-focus-glow/50 transition-colors">
             @error('password') <span class="text-rose-300 text-sm">{{ $message }}</span> @enderror
         </div>
