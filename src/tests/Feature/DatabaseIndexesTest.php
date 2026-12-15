@@ -15,6 +15,7 @@ class DatabaseIndexesTest extends TestCase
         $this->assertIndexExists('animes', 'animes_user_id_status_index');
         $this->assertIndexExists('focus_sessions', 'focus_sessions_user_status_started_index');
         $this->assertIndexExists('focus_sessions', 'focus_sessions_user_status_ended_index');
+        $this->assertIndexExists('focus_sessions', 'focus_sessions_status_ended_index');
     }
 
     private function assertIndexExists(string $table, string $index): void
