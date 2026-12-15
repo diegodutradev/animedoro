@@ -81,7 +81,7 @@ git checkout main && git pull
 
 - `ci.yml`: testes, Pint, `composer audit` e build do frontend em todo push/PR, com MySQL 8.4 como service container.
 - `deploy.yml`: o job `preflight` valida scripts, compose e Caddyfile em todo PR; o job `deploy` só roda após CI verde na `main` e com `DEPLOY_ENABLED=true`, usando `VPS_HOST`, `VPS_USER` e `VPS_SSH_KEY`.
-- `dependabot.yml`: PRs semanais de Composer, npm e GitHub Actions.
+- `dependabot.yml`: PRs semanais de Composer, npm e GitHub Actions; grupos só com minor/patch e majors de Livewire/PHPUnit ignorados até a migração.
 - Guia completo: `docs/CI-CD.md`.
 
 ---
@@ -214,6 +214,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
 - Para uma VPS única (Hostinger ou Oracle), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY.md`.
 - CI roda em `.github/workflows/ci.yml`; o deploy em `deploy.yml` só executa após CI verde na `main` e com `DEPLOY_ENABLED=true`. Detalhes em `docs/CI-CD.md`.
+- Dependabot: grupos só com `minor`/`patch`; majors de `livewire/livewire` e `phpunit/phpunit` são ignorados até a migração (Livewire 4 tem breaking changes; PHPUnit 13 exige PHP ≥ 8.4.1). Não agrupe majors: um major quebrado bloqueia os patches do mesmo PR.
 - **Nunca defina `MAIL_SCHEME`**: o Symfony Mailer aceita `smtp`/`smtps` e escolhe pelo porto (587/465). O valor `tls` quebra o envio com `UnsupportedSchemeException`.
 - `TrustProxies` confia apenas nas faixas privadas do Docker; não troque por `*` sem garantir que o PHP-FPM nunca seja exposto diretamente.
 - Nunca commite `.env`, chaves ou credenciais.
@@ -315,6 +316,8 @@ Antes de considerar uma tarefa concluída:
 - **`Auth::login`:** regenera a sessão internamente; não trate como session fixation sem evidência.
 - **`MAIL_SCHEME`:** nunca defina `tls`; o Symfony Mailer aceita `smtp` (587) e `smtps` (465) e escolhe pelo porto. Com `tls`, o cadastro falha em `UnsupportedSchemeException`.
 - **Deploy automático:** o job `deploy` do `deploy.yml` é gated por `DEPLOY_ENABLED=true` e só roda após CI verde na `main`; sem a variável ele fica `skipped`. Não remova o gate para "testar" em produção.
+- **Dependabot major:** não misture major com minor/patch no mesmo grupo. O PR do grupo Laravel tentou subir o Livewire 3→4 e falhou em `EmailVerificationTest` (o middleware `verified` deixou de ser reaplicado no update). Os majors de Livewire/PHPUnit estão ignorados no `dependabot.yml`; remova o ignore só numa migração dedicada.
+- **Preflight cancelado:** `concurrency` do `deploy.yml` fica no job `deploy`, não no workflow; se voltar para o topo, PRs simultâneos cancelam o preflight uns dos outros.
 - **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; o envio da verificação acontece **fora** da transação. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
 - **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view.
 
