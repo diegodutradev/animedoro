@@ -47,4 +47,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('/', 'home');
     Route::view('/animes', 'animes');
     Route::view('/dashboard', 'dashboard');
+    Route::view('/ranking', 'ranking');
 });

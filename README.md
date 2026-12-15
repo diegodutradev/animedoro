@@ -69,6 +69,7 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 - **4 Temas dinâmicos sem reload:** **Yūgen** (padrão), **Sakura**, **Ronin** e **Aurora** aplicados em tempo real via CSS Custom Properties e persistidos em `localStorage`.
 - **Ambientes contextuais:** A paleta de fundo reage ao estado atual (Repouso, Foco ou Recompensa), com toasts, modais de confirmação e layouts responsivos (cards horizontais no mobile e verticais no desktop).
 - **Dashboard:** Exibe tempo total de foco, episódios assistidos, animes concluídos (removidos não contam) e taxa de conclusão de sessões, além de histórico paginado com duração, data e anime vinculado (o título de um anime removido é preservado no histórico).
+- **Ranking mensal:** Top 50 + posição do usuário, com pontos por sessão concluída (Easy 1, Hard 2) e +1 por episódio reivindicado. O mês segue o fuso de São Paulo, o desempate usa os minutos focados em sessões concluídas e a lista fica em cache por 5 minutos. Participam apenas contas verificadas que não desativaram o ranking no perfil.
 - **Multi-tenancy & Verificação:** Isolamento total de dados por usuário e acesso protegido por verificação de e-mail obrigatória (testável localmente via Mailpit).
 - **Conta & recuperação:** Login com "Esqueceu a senha?", envio de link por e-mail e redefinição com token de uso único, throttle e resposta genérica que não revela se o e-mail existe.
 - **Auditoria & observabilidade:** Transições de domínio (foco, recompensa e animes) gravam `audit_logs` de forma best-effort, e cada requisição recebe um `X-Request-Id` também injetado no contexto dos logs.
@@ -110,21 +111,23 @@ animedoro/
 │   └── nginx/default.conf
 └── src/
     ├── app/
-    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Profile, Login, Register, ForgotPassword, ResetPassword
+    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Leaderboard, Profile, Login, Register, ForgotPassword, ResetPassword
     │   ├── UseCases/
     │   │   ├── Concerns/       # DispatchesDomainActivity (auditoria), ResolvesAuthenticatedUser
     │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, SkipReward, CheckFocusEligibility
     │   │   ├── Anime/          # Search, SaveAnimeFromSearch, UpdateAnimeStatus, UpdateAnimeEpisode, Remove
     │   │   ├── Profile/        # UpdateProfileName, UpdateProfileEmail, UpdateProfilePassword, UpdateRankingPreference
+    │   │   ├── Leaderboard/    # GetMonthlyLeaderboard (mês de São Paulo + cache de 5 min)
     │   │   └── Dashboard/      # GetDashboardMetrics
     │   ├── Domain/             # FocusMode (duração/pontos), AnimeStatusTransitions
     │   ├── Events/             # DomainActivity
     │   ├── Listeners/          # RecordDomainActivity (descoberto automaticamente)
     │   ├── Repositories/
-    │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface, UserRepositoryInterface
-    │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository, EloquentUserRepository
+    │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface, UserRepositoryInterface, LeaderboardRepositoryInterface
+    │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository, EloquentUserRepository, EloquentLeaderboardRepository
     │   │   └── AniList/        # AniListAnimeApiRepository (provedor ativo)
     │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, timeout/retry e tratamento de erro)
+    │   ├── Support/            # LeaderboardCache (chaves e TTL do ranking)
     │   ├── Models/             # Anime, FocusSession, User, AuditLog
     │   └── Providers/          # AppServiceProvider, RepositoryServiceProvider
     ├── database/
@@ -170,6 +173,7 @@ animedoro/
 | `GET /` | `auth` + `verified` | Timer de foco |
 | `GET /animes` | `auth` + `verified` | Busca na AniList e biblioteca pessoal |
 | `GET /dashboard` | `auth` + `verified` | Métricas e histórico de sessões |
+| `GET /ranking` | `auth` + `verified` | Ranking mensal (top 50 + posição do usuário) |
 
 *(O Livewire registra internamente a rota que recebe as ações dos componentes.)*
 
@@ -191,6 +195,7 @@ animedoro/
 - **Auditoria best-effort:** transições de domínio disparam `DomainActivity`; o listener grava `audit_logs` dentro da mesma requisição, mas uma falha de auditoria é logada e não desfaz a regra de negócio. Sem usuário autenticado (comandos/testes unitários) nada é gravado.
 - **Correlação de logs:** `AssignRequestId` aceita um `X-Request-Id` válido do proxy ou gera um UUID, injeta o valor no contexto de log e devolve o header na resposta; IDs recebidos são limitados a 64 caracteres.
 - **Reset de senha seguro:** pedidos e tentativas têm `RateLimiter`, a resposta é sempre genérica e o token é `#[Locked]` no componente Livewire, impedindo troca pelo cliente.
+- **Ranking cross-user isolado:** o ranking é a única consulta global do app e vive em `LeaderboardRepository`, separado dos repositórios escopados por usuário. A agregação usa `CASE mode` para os pontos (nunca infere pontos de `planned_minutes`), limita o mês pelo `ended_at` no fuso de São Paulo e usa `ROW_NUMBER()` para devolver top 50 + posição. Só nome e pontos são expostos; e-mail e ID interno nunca vão para a view. O opt-out invalida o cache na hora.
 - **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
 ---
@@ -291,8 +296,8 @@ docker-compose exec app php artisan test
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
-| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha e perfil (e-mail/senha/ranking). |
-| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`. |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e ranking mensal (pontos, bordas do mês de São Paulo, opt-out, desempate, top 50 e cache). |
+| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`. |
 
 Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
@@ -321,7 +326,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - [x] **Deploy em VPS única:** Caddy com TLS automático, Nginx interno, scripts de setup/backup/update e guia em `docs/DEPLOY.md`.
 - [x] **Perfil:** edição de nome/e-mail com reverificação, troca de senha com revogação das outras sessões e preferência de privacidade do ranking.
 - [x] **Modos de foco:** Easy (40 min/1 ponto) e Hard (60 min/2 pontos), escolhidos por sessão e persistidos em `focus_sessions.mode`.
-- [ ] **Ranking mensal:** pontuação por modo da sessão concluída + episódios reivindicados, com opt-out.
+- [x] **Ranking mensal:** top 50 + posição do usuário, pontos por modo da sessão concluída + episódios reivindicados, bordas do mês em São Paulo, desempate por minutos focados, opt-out e cache de 5 min.
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
 - [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.

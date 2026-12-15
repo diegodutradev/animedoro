@@ -8,7 +8,7 @@
 
 ## 1. Visão rápida
 
-- **Produto:** timer de foco (Pomodoro) com modos **Easy** (40 min) e **Hard** (60 min); ao concluir um bloco, o usuário desbloqueia um episódio de anime.
+- **Produto:** timer de foco (Pomodoro) com modos **Easy** (40 min) e **Hard** (60 min); ao concluir um bloco, o usuário desbloqueia um episódio de anime e acumula pontos no ranking mensal.
 - **Stack:** PHP 8.3, Laravel 13, Livewire 3, MySQL 8.4, Tailwind/Vite, Docker Compose.
 - **Código da aplicação:** `src/`
 - **Infra local:** `docker-compose.yml`, `docker/`
@@ -56,7 +56,7 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 126 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- O baseline do Pint está normalizado (`pint --test` passa em 134 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -166,7 +166,18 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Animes removidos (soft delete) não aparecem na biblioteca nem nas sugestões de recompensa e não contam em `completedCount()`. O histórico de sessões usa `withTrashed()` para preservar o título e o contexto; a remoção não apaga sessões nem episódios já reivindicados.
 - Pontos do ranking: sessão `completed` em Easy = 1, em Hard = 2; cada episódio reivindicado soma +1. Sessão cancelada não pontua; recompensa pulada mantém só os pontos do bloco.
 
-### 4.5 Isolamento entre usuários
+### 4.5 Ranking mensal
+
+- É a única consulta cross-user do app e vive em `LeaderboardRepository`, nunca no repositório escopado por usuário.
+- Participam apenas usuários verificados (`email_verified_at`) e com `show_in_ranking = true`.
+- Só entra quem pontuou no mês; usuários sem pontos não aparecem.
+- Pontos = sessões `completed` do mês (Easy 1, Hard 2) + episódios reivindicados (`episode_watched`). Canceladas não pontuam.
+- O mês é o de `America/Sao_Paulo`, mas os limites são convertidos para UTC na consulta porque `ended_at` é gravado em UTC.
+- Desempate: minutos focados **somente de sessões concluídas**; nome e id garantem ordem determinística.
+- Saída: top 50 + posição do usuário; nome completo é o único dado pessoal exposto. Nunca exponha e-mail nem id interno na view.
+- Cache de 5 minutos para a lista e para a posição individual. O opt-out deve invalidar o cache na hora (`LeaderboardCache::forgetForUser`).
+
+### 4.6 Isolamento entre usuários
 
 - Toda consulta de anime/sessão deve filtrar por `user_id`.
 - Nunca confie em IDs vindos do cliente.
@@ -208,8 +219,8 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 ### 5.4 Banco e SQL
 
 - Use Eloquent/Query Builder com bindings.
-- Expressões raw existentes (`FIELD`, `TIMESTAMPDIFF`) são strings estáticas e não recebem entrada do usuário; não introduza raw com input.
-- `TIMESTAMPDIFF` e `FIELD` são específicos de MySQL; não prometa suporte SQLite sem tornar as queries portáveis.
+- Expressões raw existentes (`FIELD`, `TIMESTAMPDIFF`, `CASE`, CTE e `ROW_NUMBER`) são strings estáticas e não recebem entrada do usuário; não introduza raw com input.
+- `TIMESTAMPDIFF`, `FIELD`, CTE e `ROW_NUMBER` são específicos de MySQL 8+; não prometa suporte SQLite sem tornar as queries portáveis.
 - Adicione constraints/índices em migrations novas; não edite migrations já aplicadas em produção sem plano.
 
 ### 5.5 Dependências e infra
@@ -268,7 +279,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 - [x] **Perfil.** Concluído em 14/12/2026: rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash. Componente `Profile`, UseCases `UpdateProfileName/Email/Password` e `UpdateRankingPreference`, `UserRepositoryInterface` e migration `show_in_ranking`. Testes: acesso guest/não verificado, nome, e-mail (senha, duplicado, mesmo endereço, reverificação e reenvio), senha (senha atual, regras, revogação de sessão antiga) e opt-out do ranking.
 - [x] **Modos de foco.** Concluído em 15/12/2026: enum `FocusMode` (duração/pontos), coluna `focus_sessions.mode` (`easy`/`hard`, default `hard` para backfill), `planned_minutes` derivado no servidor, seletor por sessão no timer e selo no histórico. Testes: duração/pontos, start easy/hard, modo inválido, restauração de sessão ativa e conclusão em 40 min.
-- [ ] **Ranking mensal.** Pontuação = soma dos pontos do modo das sessões `completed` (Easy 1, Hard 2) + episódios reivindicados no mês (atribuídos pelo `ended_at`). Só `completed`; apenas usuários verificados (isso exclui a conta técnica legada); opt-out por `show_in_ranking`; nome completo; top 50 + posição do usuário; bordas do mês em `America/Sao_Paulo`; cache de 5 min e índice `focus_sessions(status, ended_at)`. Consulta cross-user vive em `LeaderboardRepository`, separada do repositório escopado por usuário.
+- [x] **Ranking mensal.** Concluído em 15/12/2026: `LeaderboardRepository` cross-user com CTE + `ROW_NUMBER()`, pontos por modo da sessão `completed` + episódios reivindicados, mês de São Paulo, desempate por minutos de sessões concluídas, top 50 + posição do usuário, apenas verificados e com `show_in_ranking`, cache de 5 min e invalidação no opt-out. Migration adiciona índice global `focus_sessions(status, ended_at)`. Testes: acesso guest/não verificado, pontos por modo, canceladas, episódio +1, bordas do mês, opt-out, desempate, top 50, cache e não exposição de e-mail.
 
 ---
 
@@ -276,7 +287,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 - **PHP 8.3 / Laravel 13 / Livewire 3.** Siga o estilo existente; rode Pint antes de finalizar.
 - **UseCases:** uma responsabilidade, `execute()` claro, dependências por construtor, transações para múltiplas escritas.
-- **Repositórios:** sempre escopados por usuário; prefira métodos intencionais (`markCompleted`, `claimReward`) a `update($id, array $data)` em código novo.
+- **Repositórios:** sempre escopados por usuário; prefira métodos intencionais (`markCompleted`, `claimReward`) a `update($id, array $data)` em código novo. A única exceção é `LeaderboardRepository`, que agrega usuários e fica separado.
 - **DTOs:** substitua arrays de chave string por objetos validados quando o fluxo crescer.
 - **Exceções:** não use `RuntimeException` genérica para erros de negócio; crie exceções de domínio e trate no Livewire como validação/toast.
 - **Livewire:** `#[Locked]` para estado do servidor; valide tudo; não coloque regra de negócio no componente.
@@ -309,7 +320,7 @@ Antes de considerar uma tarefa concluída:
 ## 9. Armadilhas conhecidas
 
 - **Guard de testes:** `tests/TestCase.php` só bloqueia MySQL; nunca aponte a suíte para SQLite em arquivo ou para o banco de desenvolvimento.
-- **SQL MySQL-only:** `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` exigem MySQL 8.0.13+; não há suporte a SQLite/PostgreSQL. Índices compostos em `animes`/`focus_sessions` são intencionais para consultas por `user_id`.
+- **SQL MySQL-only:** `FIELD()`, `TIMESTAMPDIFF()`, CTE (`WITH`) e `ROW_NUMBER()` exigem MySQL 8.0.13+; não há suporte a SQLite/PostgreSQL. Índices compostos em `animes`/`focus_sessions` são intencionais para consultas por `user_id`, e `focus_sessions(status, ended_at)` cobre o ranking.
 - **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
 - **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
@@ -326,7 +337,7 @@ Antes de considerar uma tarefa concluída:
 - **Preflight cancelado:** `concurrency` do `deploy.yml` fica no job `deploy`, não no workflow; se voltar para o topo, PRs simultâneos cancelam o preflight uns dos outros.
 - **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; a notificação é enviada depois do save, sem transação em volta. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
 - **Troca de senha/sessões:** `AuthenticateSession` fica no grupo `web`; `logoutOtherDevices` só invalida as outras sessões porque o middleware regrava o hash no fim do request. Testes que trocam de usuário no meio do teste precisam de `flushSession()`, senão o hash antigo derruba a requisição.
-- **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view.
+- **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view. O mês é de `America/Sao_Paulo` (converta para UTC na consulta), o desempate usa minutos de sessões concluídas e o opt-out precisa invalidar o cache (`LeaderboardCache::forgetForUser`). Nunca derive pontos de `planned_minutes`: use o `mode`.
 
 ---
 

@@ -23,6 +23,7 @@
                 <a href="/" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
                 <a href="/animes" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
                 <a href="/dashboard" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
+                <a href="/ranking" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('ranking') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Ranking</a>
                 <a href="/perfil" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('perfil') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Perfil</a>
                 <form method="POST" action="/logout" class="contents">
                     @csrf
