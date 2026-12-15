@@ -26,7 +26,7 @@ class TimerTest extends TestCase
         $this->assertDatabaseCount('focus_sessions', 0);
     }
 
-    public function test_starting_a_focus_session_creates_one_when_an_anime_is_available(): void
+    public function test_starting_a_focus_session_creates_a_hard_session_by_default(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
@@ -34,9 +34,116 @@ class TimerTest extends TestCase
 
         Livewire::test(Timer::class)
             ->call('start')
-            ->assertSet('status', 'in_progress');
+            ->assertSet('status', 'in_progress')
+            ->assertSet('activeMode', 'hard')
+            ->assertSet('plannedMinutes', 60);
 
-        $this->assertDatabaseCount('focus_sessions', 1);
+        $this->assertDatabaseHas('focus_sessions', [
+            'user_id' => $user->id,
+            'mode' => 'hard',
+            'planned_minutes' => 60,
+        ]);
+    }
+
+    public function test_starting_an_easy_session_uses_forty_minutes_and_locks_the_mode(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Anime::factory()->create(['user_id' => $user->id, 'status' => Anime::STATUS_WATCHING]);
+
+        Livewire::test(Timer::class)
+            ->set('selectedMode', 'easy')
+            ->assertSet('plannedMinutes', 40)
+            ->call('start')
+            ->assertSet('status', 'in_progress')
+            ->assertSet('activeMode', 'easy')
+            ->assertSet('plannedMinutes', 40);
+
+        $this->assertDatabaseHas('focus_sessions', [
+            'user_id' => $user->id,
+            'mode' => 'easy',
+            'planned_minutes' => 40,
+        ]);
+    }
+
+    public function test_an_invalid_mode_is_rejected_before_creating_a_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Anime::factory()->create(['user_id' => $user->id, 'status' => Anime::STATUS_WATCHING]);
+
+        Livewire::test(Timer::class)
+            ->set('selectedMode', 'turbo')
+            ->call('start')
+            ->assertHasErrors(['selectedMode']);
+
+        $this->assertDatabaseCount('focus_sessions', 0);
+    }
+
+    public function test_an_active_easy_session_restores_its_mode_on_mount(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(5),
+            'planned_minutes' => 40,
+            'mode' => 'easy',
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'in_progress')
+            ->assertSet('selectedMode', 'easy')
+            ->assertSet('activeMode', 'easy')
+            ->assertSet('plannedMinutes', 40);
+    }
+
+    public function test_an_easy_session_completes_after_forty_minutes(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $startedAt = now()->subMinutes(41)->startOfSecond();
+
+        $session = FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => $startedAt,
+            'planned_minutes' => 40,
+            'mode' => 'easy',
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->call('complete')
+            ->assertSet('status', 'awaiting_reward');
+
+        $this->assertSame(
+            $startedAt->copy()->addMinutes(40)->toDateTimeString(),
+            $session->fresh()->ended_at->toDateTimeString(),
+        );
+    }
+
+    public function test_cancelling_an_easy_session_restores_its_mode_even_if_the_client_changes_it(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(5),
+            'planned_minutes' => 40,
+            'mode' => 'easy',
+            'status' => FocusSession::STATUS_IN_PROGRESS,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->set('selectedMode', 'hard')
+            ->call('cancel')
+            ->assertSet('status', 'idle')
+            ->assertSet('selectedMode', 'easy')
+            ->assertSet('plannedMinutes', 40);
     }
 
     public function test_cancelling_persists_the_partial_time(): void

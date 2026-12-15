@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\FocusMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ class FocusSession extends Model
         'started_at',
         'ended_at',
         'planned_minutes',
+        'mode',
         'status',
         'anime_id',
         'episode_watched',
@@ -30,10 +32,15 @@ class FocusSession extends Model
         'user_id',
     ];
 
+    protected $attributes = [
+        'mode' => 'hard',
+    ];
+
     protected $casts = [
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
         'planned_minutes' => 'integer',
+        'mode' => FocusMode::class,
         'episode_watched' => 'integer',
         'reward_claimed_at' => 'datetime',
         'reward_skipped_at' => 'datetime',

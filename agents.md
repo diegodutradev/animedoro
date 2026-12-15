@@ -2,13 +2,13 @@
 
 > Guia operacional para agentes de IA e pessoas desenvolvedoras.
 > Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
-> Última atualização: 14/12/2026.
+> Última atualização: 15/12/2026.
 
 ---
 
 ## 1. Visão rápida
 
-- **Produto:** timer de foco (Pomodoro) em que, ao concluir um bloco de 60 minutos, o usuário desbloqueia um episódio de anime.
+- **Produto:** timer de foco (Pomodoro) com modos **Easy** (40 min) e **Hard** (60 min); ao concluir um bloco, o usuário desbloqueia um episódio de anime.
 - **Stack:** PHP 8.3, Laravel 13, Livewire 3, MySQL 8.4, Tailwind/Vite, Docker Compose.
 - **Código da aplicação:** `src/`
 - **Infra local:** `docker-compose.yml`, `docker/`
@@ -56,7 +56,7 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 124 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- O baseline do Pint está normalizado (`pint --test` passa em 126 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -123,6 +123,8 @@ Estas são as regras que o app **deve** garantir. Várias ainda não estão impl
 ### 4.1 Sessão de foco
 
 - Um usuário pode ter **no máximo uma** sessão `in_progress` por vez.
+- Toda sessão tem um `mode` (`easy` ou `hard`), escolhido no início e imutável durante o foco.
+- A duração e a pontuação vêm do `FocusMode`: Easy = 40 min/1 ponto; Hard = 60 min/2 pontos. O cliente envia só o modo; `planned_minutes` é derivado no servidor.
 - `start` não pode criar sessão se já existir uma ativa (incluindo pausada).
 - `pause` e `resume` só valem para sessão `in_progress` do próprio usuário.
 - `pause` não pode sobrescrever uma pausa já aberta.
@@ -162,6 +164,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Sessões canceladas contam apenas o tempo efetivamente decorrido, conforme decisão de produto.
 - Episódios assistidos contam apenas recompensas realmente reivindicadas; se o anime for removido depois, o episódio permanece no histórico (a recompensa aconteceu).
 - Animes removidos (soft delete) não aparecem na biblioteca nem nas sugestões de recompensa e não contam em `completedCount()`. O histórico de sessões usa `withTrashed()` para preservar o título e o contexto; a remoção não apaga sessões nem episódios já reivindicados.
+- Pontos do ranking: sessão `completed` em Easy = 1, em Hard = 2; cada episódio reivindicado soma +1. Sessão cancelada não pontua; recompensa pulada mantém só os pontos do bloco.
 
 ### 4.5 Isolamento entre usuários
 
@@ -264,7 +267,8 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 ### P4 — Produto (em andamento)
 
 - [x] **Perfil.** Concluído em 14/12/2026: rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash. Componente `Profile`, UseCases `UpdateProfileName/Email/Password` e `UpdateRankingPreference`, `UserRepositoryInterface` e migration `show_in_ranking`. Testes: acesso guest/não verificado, nome, e-mail (senha, duplicado, mesmo endereço, reverificação e reenvio), senha (senha atual, regras, revogação de sessão antiga) e opt-out do ranking.
-- [ ] **Ranking mensal.** Pontuação = sessões concluídas + episódios reivindicados no mês (atribuídos pelo `ended_at`). Só `completed`; apenas usuários verificados (isso exclui a conta técnica legada); opt-out por `show_in_ranking`; nome completo; top 50 + posição do usuário; bordas do mês em `America/Sao_Paulo`; cache de 5 min e índice `focus_sessions(status, ended_at)`. Consulta cross-user vive em `LeaderboardRepository`, separada do repositório escopado por usuário.
+- [x] **Modos de foco.** Concluído em 15/12/2026: enum `FocusMode` (duração/pontos), coluna `focus_sessions.mode` (`easy`/`hard`, default `hard` para backfill), `planned_minutes` derivado no servidor, seletor por sessão no timer e selo no histórico. Testes: duração/pontos, start easy/hard, modo inválido, restauração de sessão ativa e conclusão em 40 min.
+- [ ] **Ranking mensal.** Pontuação = soma dos pontos do modo das sessões `completed` (Easy 1, Hard 2) + episódios reivindicados no mês (atribuídos pelo `ended_at`). Só `completed`; apenas usuários verificados (isso exclui a conta técnica legada); opt-out por `show_in_ranking`; nome completo; top 50 + posição do usuário; bordas do mês em `America/Sao_Paulo`; cache de 5 min e índice `focus_sessions(status, ended_at)`. Consulta cross-user vive em `LeaderboardRepository`, separada do repositório escopado por usuário.
 
 ---
 
@@ -309,6 +313,7 @@ Antes de considerar uma tarefa concluída:
 - **Livewire `verified`:** corrigido com persistent middleware; se o registro em `AppServiceProvider` for removido, o update volta a ignorar a verificação.
 - **`AnimeSearch`:** corrigido em 13/12/2026 com `#[Locked]` + reconsulta da API; não volte a persistir a partir do array público.
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
+- **Modo de foco:** a duração e os pontos vivem em `App\Domain\FocusMode`; não aceite `planned_minutes` do cliente nem deixe o modo ser trocado no meio da sessão. O backfill de sessões antigas é `hard`.
 - **Docker:** `docker-compose.yml` é local-only (`APP_DEBUG=true`, credenciais fracas, MySQL exposto). Produção usa `docker-compose.prod.yml` (non-root, TLS, sem portas de banco); não misture os dois.
 - **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle.
 - **Auditoria duplicada:** o Laravel 13 descobre listeners em `app/Listeners` automaticamente; registrar `DomainActivity` de novo em `AppServiceProvider` cria duas linhas por transição.

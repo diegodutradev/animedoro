@@ -41,6 +41,7 @@ class CompleteFocusSessionUseCase
         if ($completed) {
             $this->recordActivity('focus_session.completed', $session, [
                 'planned_minutes' => $session->planned_minutes,
+                'mode' => $session->mode->value,
                 'ended_at' => $deadline->toIso8601String(),
             ], $session->user_id);
         }

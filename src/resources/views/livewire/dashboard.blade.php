@@ -56,6 +56,10 @@
                                 @else
                                     sem anime vinculado
                                 @endif
+                                · {{ $session->mode->label() }}
+                                @if ($session->status === 'completed')
+                                    ({{ $session->mode->sessionPoints() }} pts)
+                                @endif
                             </p>
                         </div>
                     </div>

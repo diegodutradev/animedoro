@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Domain\FocusMode;
 use App\Exceptions\DomainRuleViolation;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
@@ -32,6 +33,13 @@ class Timer extends Component
     #[Locked]
     public int $plannedMinutes = 60;
 
+    // Entrada do usuário: só vale enquanto a sessão está idle.
+    public string $selectedMode = FocusMode::Hard->value;
+
+    // Modo efetivamente gravado na sessão ativa; não pode ser trocado no cliente.
+    #[Locked]
+    public ?string $activeMode = null;
+
     #[Locked]
     public int $totalPausedSeconds = 0;
 
@@ -54,6 +62,8 @@ class Timer extends Component
             $this->status = 'in_progress';
             $this->startedAt = $active->started_at->toIso8601String();
             $this->plannedMinutes = $active->planned_minutes;
+            $this->activeMode = $active->mode->value;
+            $this->selectedMode = $active->mode->value;
             $this->totalPausedSeconds = $active->total_paused_seconds;
             $this->isPaused = (bool) $active->paused_at;
             $this->pausedAt = $active->paused_at?->toIso8601String();
@@ -70,8 +80,23 @@ class Timer extends Component
         }
     }
 
+    public function updatedSelectedMode(): void
+    {
+        $mode = FocusMode::tryFrom($this->selectedMode);
+
+        if ($mode && $this->status === 'idle') {
+            $this->plannedMinutes = $mode->durationMinutes();
+        }
+
+        $this->resetValidation('selectedMode');
+    }
+
     public function start(StartFocusSessionUseCase $useCase, CheckFocusEligibilityUseCase $eligibility)
     {
+        $this->validate([
+            'selectedMode' => ['required', Rule::enum(FocusMode::class)],
+        ]);
+
         $check = $eligibility->execute();
 
         if (! $check['eligible']) {
@@ -84,7 +109,7 @@ class Timer extends Component
         }
 
         try {
-            $session = $useCase->execute();
+            $session = $useCase->execute(FocusMode::from($this->selectedMode));
         } catch (DomainRuleViolation $exception) {
             $this->dispatch('toast', message: $exception->getMessage(), type: 'warning');
 
@@ -94,7 +119,8 @@ class Timer extends Component
         $this->sessionId = $session->id;
         $this->status = 'in_progress';
         $this->startedAt = $session->started_at->toIso8601String();
-        $this->plannedMinutes = $session->planned_minutes; // <-- aqui!
+        $this->plannedMinutes = $session->planned_minutes;
+        $this->activeMode = $session->mode->value;
         $this->totalPausedSeconds = 0;
         $this->isPaused = false;
         $this->pausedAt = null;
@@ -144,8 +170,7 @@ class Timer extends Component
 
         $cancelled = $useCase->execute($this->sessionId);
 
-        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
-        $this->status = 'idle';
+        $this->resetToIdle();
 
         $this->dispatch('toast', message: $cancelled
             ? 'Sessão cancelada — o tempo focado até aqui foi contabilizado no dashboard.'
@@ -227,7 +252,19 @@ class Timer extends Component
 
     protected function finishRewardFlow(): void
     {
-        $this->reset(['sessionId', 'startedAt', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
+        $this->resetToIdle();
+    }
+
+    protected function resetToIdle(): void
+    {
+        // Mantém o último modo válido visível após cancelar ou fechar a recompensa,
+        // mesmo que o cliente tenha tentado trocar o modo durante a sessão.
+        $mode = FocusMode::tryFrom($this->activeMode ?? $this->selectedMode) ?? FocusMode::Hard;
+
+        $this->reset(['sessionId', 'startedAt', 'activeMode', 'selectedAnimeId', 'episodeNumber', 'totalPausedSeconds', 'isPaused', 'pausedAt']);
+
+        $this->selectedMode = $mode->value;
+        $this->plannedMinutes = $mode->durationMinutes();
         $this->status = 'idle';
     }
 
@@ -244,6 +281,7 @@ class Timer extends Component
     public function render(AnimeRepositoryInterface $animes)
     {
         return view('livewire.timer', [
+            'modes' => FocusMode::cases(),
             'trackedAnimes' => $this->status === 'awaiting_reward'
                 ? $animes->availableToWatch()
                 : collect(),

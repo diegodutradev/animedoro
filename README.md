@@ -2,7 +2,7 @@
 
 # 🍥 Animedoro
 
-**Produtividade gamificada com arquitetura em camadas: foque por 60 minutos e desbloqueie o próximo episódio do seu anime.**
+**Produtividade gamificada com arquitetura em camadas: foque por 40 ou 60 minutos e desbloqueie o próximo episódio do seu anime.**
 
 [![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
 [![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com/)
@@ -19,7 +19,7 @@
 
 ## 🎯 Sobre o Projeto
 
-O **Animedoro** une a técnica Pomodoro a um sistema de recompensa real: cada bloco concluído de 60 minutos libera o registro do próximo episódio da sua lista pessoal de animes.
+O **Animedoro** une a técnica Pomodoro a um sistema de recompensa real: cada bloco concluído — 40 minutos no **Easy** ou 60 minutos no **Hard** — libera o registro do próximo episódio da sua lista pessoal de animes.
 
 Mais do que um app funcional, este projeto foi construído como **vitrine de engenharia de software**, aplicando:
 - **Separação estrita de responsabilidades** (`Livewire Controller → UseCase → Repository`).
@@ -52,6 +52,7 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 ## ✨ Principais Funcionalidades
 
 ### ⏱ Timer de Foco Resiliente
+- **Modos Easy e Hard por sessão:** o usuário escolhe antes de iniciar. **Easy** dura 40 minutos e vale 1 ponto por bloco; **Hard** dura 60 minutos e vale 2 pontos. O modo fica gravado na sessão (`focus_sessions.mode`), é imutável durante o foco e o servidor deriva a duração — o cliente nunca envia `planned_minutes`.
 - **Pausa persistida no banco:** Armazena `paused_at` e `total_paused_seconds`. O prazo real é calculado no servidor (`started_at + planned_minutes + total_paused_seconds`), garantindo precisão mesmo após refresh ou fechamento do navegador.
 - **Contabilização parcial:** Cancelar uma sessão registra o tempo efetivamente focado (descontando pausas). Cancelar com o timer pausado fecha a pausa em aberto antes de contabilizar.
 - **Feedback nativo:** Contagem regressiva no título da aba, anel de progresso SVG e alerta sonoro via **Web Audio API** (sem dependência de arquivos `.mp3`).
@@ -116,6 +117,7 @@ animedoro/
     │   │   ├── Anime/          # Search, SaveAnimeFromSearch, UpdateAnimeStatus, UpdateAnimeEpisode, Remove
     │   │   ├── Profile/        # UpdateProfileName, UpdateProfileEmail, UpdateProfilePassword, UpdateRankingPreference
     │   │   └── Dashboard/      # GetDashboardMetrics
+    │   ├── Domain/             # FocusMode (duração/pontos), AnimeStatusTransitions
     │   ├── Events/             # DomainActivity
     │   ├── Listeners/          # RecordDomainActivity (descoberto automaticamente)
     │   ├── Repositories/
@@ -146,10 +148,12 @@ animedoro/
 
 - **`users`**: `name`, `email` (único), `email_verified_at`, `password`, `show_in_ranking` (opt-out do ranking mensal, padrão `true`).
 - **`animes`**: `user_id` (FK `users`, cascade), `mal_id` (`unique(user_id, mal_id)`), metadados locais (`title`, `title_english`, `image_url`, `synopsis`, `studio`, `release_date`, `score`), `total_episodes` (`null` quando desconhecido), `current_episode`, `previous_episode`, `status` (`plan_to_watch`, `watching`, `completed`, `dropped`), `deleted_at` (soft delete).
-- **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`, `reward_claimed_at`, `reward_skipped_at`.
+- **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `mode` (`easy`, `hard`), `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`, `reward_claimed_at`, `reward_skipped_at`.
 - **`audit_logs`**: `user_id` (FK `users`, `nullOnDelete`), `event`, `subject_type`/`subject_id` (morph), `properties` (JSON), `created_at`; índices por usuário/data e por sujeito.
 
 > **Fórmula de Tempo Focado:** $\sum \max(0, (\text{ended\_at} - \text{started\_at}) - \text{total\_paused\_seconds})$ sobre sessões concluídas e canceladas.
+>
+> **Pontuação do ranking (por sessão concluída):** `easy = 1`, `hard = 2`; cada episódio reivindicado soma `+1`. Canceladas não pontuam; sessão concluída com recompensa pulada mantém apenas os pontos do bloco.
 
 ### Rotas
 
@@ -285,7 +289,7 @@ docker-compose exec app php artisan test
 
 | Camada | Ferramentas | Escopo Coberto |
 | :--- | :--- | :--- |
-| **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), transições de status e episódio, busca, elegibilidade e dashboard. |
+| **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
 | **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha e perfil (e-mail/senha/ranking). |
 | **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`. |
@@ -305,7 +309,7 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
 - Sessão, cache e fila utilizam drivers de arquivo e síncrono.
-- Duração de foco fixa em 60 minutos.
+- As durações são fixas por modo (40 min no Easy e 60 min no Hard); ainda não há duração customizável.
 - Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` (window function) exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
 
 ---
@@ -316,9 +320,10 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - [x] **Deploy de Produção:** Compose separado, PHP-FPM non-root, TLS/HSTS, assets no build e SMTP configurável.
 - [x] **Deploy em VPS única:** Caddy com TLS automático, Nginx interno, scripts de setup/backup/update e guia em `docs/DEPLOY.md`.
 - [x] **Perfil:** edição de nome/e-mail com reverificação, troca de senha com revogação das outras sessões e preferência de privacidade do ranking.
-- [ ] **Ranking mensal:** pontuação por sessões concluídas + episódios reivindicados, com opt-out.
+- [x] **Modos de foco:** Easy (40 min/1 ponto) e Hard (60 min/2 pontos), escolhidos por sessão e persistidos em `focus_sessions.mode`.
+- [ ] **Ranking mensal:** pontuação por modo da sessão concluída + episódios reivindicados, com opt-out.
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
-- [ ] **Customização & Conta:** Duração de foco configurável e tela de conta.
+- [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.
 - [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
 - [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.
