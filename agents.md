@@ -16,6 +16,7 @@
 - **CI/CD:** `.github/workflows/ci.yml` + `deploy.yml`; guia em `docs/CI-CD.md`.
 - **Autenticação:** sessão (`web`) + e-mail verificado (`MustVerifyEmail`).
 - **Multiusuário:** todo dado de anime/sessão pertence a um `user_id`.
+- **Vitrine:** README com capturas reais em `docs/screenshots/`; guias em `docs/DEPLOY.md` e `docs/CI-CD.md`.
 
 **Regra de ouro:** nenhuma leitura ou escrita de dados de usuário pode ocorrer sem escopo explícito por `user_id`.
 
@@ -56,7 +57,8 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 134 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- O baseline do Pint está normalizado (`pint --test` passa em 135 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- A suíte atual tem 177 testes / 611 asserções; inclui `TimerFrontendTest` para o cleanup do timer no Alpine.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -280,6 +282,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **Perfil.** Concluído em 14/12/2026: rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash. Componente `Profile`, UseCases `UpdateProfileName/Email/Password` e `UpdateRankingPreference`, `UserRepositoryInterface` e migration `show_in_ranking`. Testes: acesso guest/não verificado, nome, e-mail (senha, duplicado, mesmo endereço, reverificação e reenvio), senha (senha atual, regras, revogação de sessão antiga) e opt-out do ranking.
 - [x] **Modos de foco.** Concluído em 15/12/2026: enum `FocusMode` (duração/pontos), coluna `focus_sessions.mode` (`easy`/`hard`, default `hard` para backfill), `planned_minutes` derivado no servidor, seletor por sessão no timer e selo no histórico. Testes: duração/pontos, start easy/hard, modo inválido, restauração de sessão ativa e conclusão em 40 min.
 - [x] **Ranking mensal.** Concluído em 15/12/2026: `LeaderboardRepository` cross-user com CTE + `ROW_NUMBER()`, pontos por modo da sessão `completed` + episódios reivindicados, mês de São Paulo, desempate por minutos de sessões concluídas, top 50 + posição do usuário, apenas verificados e com `show_in_ranking`, cache de 5 min e invalidação no opt-out. Migration adiciona índice global `focus_sessions(status, ended_at)`. Testes: acesso guest/não verificado, pontos por modo, canceladas, episódio +1, bordas do mês, opt-out, desempate, top 50, cache e não exposição de e-mail.
+- [x] **Vitrine e cleanup do timer.** Concluído em 15/12/2026: capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking e perfil), README com preview e seção de deploy em VPS única (Hostinger KVM 1 + Caddy), roadmap de publicação e `TimerFrontendTest`. O timer passou a limpar o intervalo no hook `destroy()` do Alpine (`fix/timer-cleanup`), eliminando o `TypeError` de `$cleanup`.
 
 ---
 
@@ -338,6 +341,8 @@ Antes de considerar uma tarefa concluída:
 - **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; a notificação é enviada depois do save, sem transação em volta. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
 - **Troca de senha/sessões:** `AuthenticateSession` fica no grupo `web`; `logoutOtherDevices` só invalida as outras sessões porque o middleware regrava o hash no fim do request. Testes que trocam de usuário no meio do teste precisam de `flushSession()`, senão o hash antigo derruba a requisição.
 - **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view. O mês é de `America/Sao_Paulo` (converta para UTC na consulta), o desempate usa minutos de sessões concluídas e o opt-out precisa invalidar o cache (`LeaderboardCache::forgetForUser`). Nunca derive pontos de `planned_minutes`: use o `mode`.
+- **Cleanup do timer no Alpine:** o Alpine não possui o magic `$cleanup`; o intervalo de 1s é limpo no método `destroy()` do objeto `Alpine.data('animedoroTimer', ...)`. Não troque por `$cleanup` nem remova o `destroy()`, senão o console recebe `TypeError` e intervals ficam vivos após o morph do Livewire. `TimerFrontendTest` guarda essa regressão.
+- **Capturas da vitrine:** as imagens em `docs/screenshots/` são reais do app local (dados de demonstração); ao mudar a UI, recapture e mantenha os caminhos referenciados no README.
 
 ---
 
@@ -348,3 +353,4 @@ Antes de considerar uma tarefa concluída:
 3. Não copie a auditoria inteira para cá; mantenha o documento curto e acionável.
 4. Adicione novas armadilhas e comandos conforme o projeto evoluir.
 5. Mudanças entram por branch + PR; ao mergear, atualize este documento e o README na mesma PR quando a decisão mudar.
+6. Capturas em `docs/screenshots/` são versionadas e referenciadas pelo README; mantenha-as atualizadas quando a interface mudar.
