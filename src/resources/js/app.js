@@ -44,7 +44,10 @@ document.addEventListener('alpine:init', () => {
             this.$wire.$watch('isPaused', () => this.recalculate());
 
             this.intervalId = setInterval(() => this.tick(), 1000);
-            this.$cleanup(() => clearInterval(this.intervalId));
+        },
+
+        destroy() {
+            clearInterval(this.intervalId);
         },
 
         recalculate() {
