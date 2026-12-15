@@ -11,7 +11,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Unit_%26_Feature-2EA44F?style=for-the-badge&logo=checkmarx&logoColor=white)](#testes)
 [![CI](https://github.com/diegodutradev/animedoro/actions/workflows/ci.yml/badge.svg)](https://github.com/diegodutradev/animedoro/actions/workflows/ci.yml)
 
-[Sobre](#-sobre-o-projeto) • [Preview](#-preview) • [Arquitetura](#-arquitetura) • [Decisões Técnicas](#-decisões-técnicas) • [Como Rodar](#-como-rodar) • [Testes](#-testes)
+[Sobre](#-sobre-o-projeto) • [Preview](#-preview) • [Arquitetura](#-arquitetura) • [Decisões Técnicas](#-decisões-técnicas) • [Como Rodar](#-como-rodar) • [Deploy](#-deploy-de-produção) • [Testes](#-testes)
 
 </div>
 
@@ -31,8 +31,24 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 
 ## 📸 Preview
 
-> As capturas de tela (timer, modal de recompensa, biblioteca e dashboard) serão
-> adicionadas em `docs/screenshots/` na etapa de vitrine do projeto.
+<p align="center">
+  <img src="docs/screenshots/timer.png" alt="Timer de foco com seletor de modo Easy e Hard" width="48%">
+  <img src="docs/screenshots/timer-focus.png" alt="Sessão de foco em andamento com anel de progresso" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/reward.png" alt="Modal de recompensa sugerindo o próximo episódio do anime" width="48%">
+  <img src="docs/screenshots/biblioteca.png" alt="Biblioteca de animes com capas, progresso e status" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard com métricas, taxa de conclusão e histórico de sessões" width="48%">
+  <img src="docs/screenshots/ranking.png" alt="Ranking mensal global com top 7 e destaque para o usuário" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/perfil.png" alt="Perfil com dados básicos, troca de e-mail, senha e privacidade do ranking" width="48%">
+</p>
+
+> Capturas reais do app local com dados de demonstração (capas via AniList).
+> As imagens ficam em `docs/screenshots/` e são versionadas junto do README.
 
 ---
 
@@ -44,7 +60,8 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 | **Frontend** | Livewire 3, Alpine.js, Tailwind CSS 4 (Vite), fontes self-hosted |
 | **Banco de Dados** | MySQL 8.4 |
 | **API Externa** | [AniList GraphQL API](https://docs.anilist.co) |
-| **Infraestrutura** | Docker Compose (PHP-FPM, Nginx, MySQL, Mailpit) |
+| **Infraestrutura** | Docker Compose (PHP-FPM, Nginx, MySQL, Mailpit) e VPS única com Caddy/TLS em produção |
+| **CI/CD** | GitHub Actions (testes, Pint, `composer audit`, build do frontend e deploy com gate) |
 | **Qualidade & Testes** | PHPUnit, Mockery, `Http::fake()`, `Livewire::test()`, MySQL `animedoro_test` |
 
 ---
@@ -206,7 +223,7 @@ animedoro/
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/seu-usuario/animedoro.git
+git clone https://github.com/diegodutradev/animedoro.git
 cd animedoro
 
 # 2. Instale as dependências e gere os assets (Tailwind + fontes self-hosted)
@@ -216,10 +233,10 @@ npm run build
 cd ..
 
 # 3. Suba os containers (o entrypoint configura Laravel, .env, chave e migrations automaticamente)
-docker-compose up --build
+docker compose up --build
 ```
 
-Na primeira subida, o container `app` executa o `entrypoint.sh` automaticamente: cria o projeto Laravel e instala o Livewire em diretório temporário sem sobrescrever arquivos do projeto, roda `composer install`, gera `.env` e `APP_KEY`, aguarda o MySQL e executa as migrations. Nas execuções seguintes, basta `docker-compose up` (use `--build` apenas se o `Dockerfile` mudar).
+Na primeira subida, o container `app` executa o `entrypoint.sh` automaticamente: cria o projeto Laravel e instala o Livewire em diretório temporário sem sobrescrever arquivos do projeto, roda `composer install`, gera `.env` e `APP_KEY`, aguarda o MySQL e executa as migrations. Nas execuções seguintes, basta `docker compose up` (use `--build` apenas se o `Dockerfile` mudar).
 
 | Serviço | Endereço | Credenciais / Detalhes |
 | :--- | :--- | :--- |
@@ -227,53 +244,70 @@ Na primeira subida, o container `app` executa o `entrypoint.sh` automaticamente:
 | **Mailpit (E-mails)** | http://localhost:8025 | Acesse para clicar no link de verificação de conta |
 | **MySQL** | `localhost:3306` | Usuário/senha: `animedoro` |
 
+> No primeiro acesso, crie sua conta em **Cadastre-se** e confirme o e-mail pelo
+> link que chega no Mailpit. O app só libera timer, biblioteca, dashboard e
+> ranking para contas verificadas.
+
 ### Comandos Úteis
 
 ```bash
-docker-compose exec app php artisan test            # Executa toda a suíte de testes
-docker-compose exec app php artisan migrate:fresh   # Recria o banco do zero (apaga dados)
-docker-compose exec app php artisan tinker          # Abre o console interativo
-docker-compose logs -f app                          # Acompanha os logs do Laravel
+docker compose exec app php artisan test            # Executa toda a suíte de testes
+docker compose exec app php artisan migrate:fresh   # Recria o banco do zero (apaga dados)
+docker compose exec app php artisan tinker          # Abre o console interativo
+docker compose logs -f app                          # Acompanha os logs do Laravel
 ```
 
 ---
 
 ## 🐳 Deploy de Produção
 
-A stack de produção fica em `docker-compose.prod.yml` e não reutiliza o compose de desenvolvimento:
+O alvo de publicação é uma **VPS única** (Hostinger **KVM 1**, Ubuntu 24.04, na
+região Brasil; **Oracle Cloud Always Free** como alternativa) com domínio
+próprio e custo dentro da meta de **até R$50/mês**. A stack está pronta em
+`docker-compose.vps.yml` e é separada do compose de desenvolvimento:
 
+```text
+Internet ──HTTPS 443──▶ Caddy (TLS automático + HSTS)
+                           │ HTTP interno
+                           ▼
+                        Nginx (assets + PHP-FPM)
+                           │
+                           ▼
+                        Laravel (non-root, uid 10001) ──▶ MySQL 8.4
+```
+
+- Caddy emite e renova o certificado TLS automaticamente; só 80/443 são publicados;
+- Nginx fica interno e serve os assets compilados no estágio Node da imagem;
 - PHP-FPM roda como usuário sem privilégios (uid 10001) e com `cap_drop: ALL`;
-- Nginx termina TLS (TLS 1.2/1.3 + HSTS) e redireciona HTTP para HTTPS;
-- MySQL e aplicação ficam apenas na rede interna; só 80/443 são publicados;
-- Assets são compilados dentro das imagens (estágio Node), sem depender do host;
-- `APP_DEBUG=false`, sessões/cache no banco e cookies `Secure`.
+- MySQL e aplicação ficam apenas na rede interna, com volume persistente;
+- `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, cookies `Secure`, sessão/cache no banco e fila síncrona.
+
+Também existe a variante `docker-compose.prod.yml` para quando o TLS é
+terminado por um proxy externo (com certificados montados em `docker/nginx/certs`).
 
 ```bash
 cp .env.prod.example .env.prod
-# Preencha APP_KEY, APP_URL, DB_* e MAIL_* no .env.prod.
+# Preencha APP_URL, APP_DOMAIN, APP_KEY, DB_* e MAIL_* no .env.prod.
 
 # Gere a APP_KEY, se necessário:
 php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
 
-# Coloque fullchain.pem e privkey.pem em docker/nginx/certs (veja o README da pasta).
-docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
-
-docker-compose -f docker-compose.prod.yml --env-file .env.prod logs -f app
+# Variante com TLS no próprio Nginx (proxy externo):
+# coloque fullchain.pem e privkey.pem em docker/nginx/certs (veja o README da pasta).
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f app
 ```
 
 As migrations rodam no entrypoint quando `RUN_MIGRATIONS=true`. Em múltiplas réplicas, defina `RUN_MIGRATIONS=false` e execute `php artisan migrate --force` em um passo separado do deploy.
 
 ### Deploy em VPS única (Hostinger ou Oracle)
 
-Para uso pessoal com custo baixo (ou zero, na Oracle Always Free), o projeto
-inclui uma stack de VPS única em `docker-compose.vps.yml`: o Caddy emite e
-renova o TLS automaticamente e encaminha para o Nginx interno, enquanto app e
-MySQL ficam sem portas publicadas.
-
-O passo a passo completo (VM, firewall, domínio, Brevo/SMTP, `.env.prod`,
-deploy automático, backup e restauração) está em
-**[docs/DEPLOY.md](docs/DEPLOY.md)**. O pipeline de CI/CD está em
-**[docs/CI-CD.md](docs/CI-CD.md)**. Resumo:
+Para uso pessoal com custo baixo (ou zero, na Oracle Always Free), a stack
+`docker-compose.vps.yml` sobe Caddy + Nginx + app + MySQL sem publicar portas do
+banco nem do PHP. O passo a passo completo (criação da VM, firewall, domínio,
+Brevo/SMTP, `.env.prod`, deploy automático via GitHub Actions, backup e
+restauração) está em **[docs/DEPLOY.md](docs/DEPLOY.md)**; o pipeline de CI/CD
+está em **[docs/CI-CD.md](docs/CI-CD.md)**. Resumo:
 
 ```bash
 cp .env.prod.example .env.prod   # preencha domínio, chave, banco e SMTP
@@ -282,14 +316,17 @@ bash deploy/backup.sh            # dump do MySQL em backups/
 bash deploy/update.sh            # atualiza código e reconstrói a stack
 ```
 
+O deploy automático no workflow `deploy.yml` só roda com `DEPLOY_ENABLED=true`
+e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
+
 ---
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **177 testes / 611 asserções**:
 
 ```bash
-docker-compose exec app php artisan test
+docker compose exec app php artisan test
 ```
 
 | Camada | Ferramentas | Escopo Coberto |
@@ -297,7 +334,7 @@ docker-compose exec app php artisan test
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
 | **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e ranking mensal (pontos, bordas do mês de São Paulo, opt-out, desempate, top 50 e cache). |
-| **Feature / UI** | `Livewire::test()` | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`. |
+| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
 
 Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
@@ -307,15 +344,15 @@ Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matem
 
 ## ⚠️ Limitações Conhecidas
 
-O projeto foi desenhado para uso local. Antes de um deploy em produção, é necessário revisar:
+O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está pronta, mas o deploy público ainda depende de contratar a VPS/domínio e configurar `.env.prod`:
 
 - O `docker-compose.yml` é **local-only** (`APP_DEBUG=true`, credenciais fracas e MySQL exposto); produção usa `docker-compose.prod.yml` ou `docker-compose.vps.yml` com segredos via `.env.prod`.
 - No ambiente local, `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh`; a imagem de produção roda como uid 10001 com permissões restritas.
 - O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
-- Sessão, cache e fila utilizam drivers de arquivo e síncrono.
+- No ambiente local, sessão/cache usam arquivo e a fila é síncrona; em produção (`docker-compose.vps.yml`/`prod.yml`), sessão/cache usam o MySQL (`SESSION_DRIVER=database`, `CACHE_STORE=database`, `SESSION_ENCRYPT=true`) e a fila é síncrona.
 - As durações são fixas por modo (40 min no Easy e 60 min no Hard); ainda não há duração customizável.
-- Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()` e a coluna gerada `active_slot` (window function) exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
+- Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()`, CTE/`ROW_NUMBER()` e a coluna gerada `active_slot` exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
 
 ---
 
@@ -329,6 +366,9 @@ O projeto foi desenhado para uso local. Antes de um deploy em produção, é nec
 - [x] **Ranking mensal:** top 50 + posição do usuário, pontos por modo da sessão concluída + episódios reivindicados, bordas do mês em São Paulo, desempate por minutos focados, opt-out e cache de 5 min.
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
+- [x] **Timer resiliente (frontend):** cleanup do intervalo no hook `destroy()` do Alpine, com teste de regressão e sem o magic inexistente `$cleanup`.
+- [x] **Vitrine:** capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking e perfil), preview no README e guia de deploy consolidado.
+- [ ] **Publicação em produção:** Contratar Hostinger KVM 1 + domínio, preencher `.env.prod`, ativar `DEPLOY_ENABLED=true` e validar o deploy automático na VPS.
 - [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.
 - [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
 - [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.
