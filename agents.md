@@ -56,7 +56,7 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 112 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- O baseline do Pint está normalizado (`pint --test` passa em 124 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -187,6 +187,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 - Login e registro usam `RateLimiter` (5 tentativas por minuto; login por e-mail+IP, registro por IP). Mantenha o lockout e as mensagens genéricas.
 - Redefinição de senha responde sempre de forma genérica, limita pedidos (5/min por e-mail+IP) e tentativas de reset (10/min por IP); o token é `#[Locked]` e nunca pode ser trocado pelo cliente.
+- Perfil: troca de e-mail exige senha atual, zera `email_verified_at` e reenvia o link; troca de senha exige senha atual, usa `logoutOtherDevices` e depende de `AuthenticateSession` no grupo `web` para derrubar as outras sessões. A trilha de auditoria grava eventos de perfil sem e-mail, senha ou hash.
 - Evite revelar se um e-mail existe.
 - `Auth::login`/`Auth::attempt` já regeneram a sessão internamente; não reporte session fixation sem evidência.
 - Reenvio de verificação já tem throttle; mantenha.
@@ -262,7 +263,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 
 ### P4 — Produto (em andamento)
 
-- [ ] **Perfil.** Rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash.
+- [x] **Perfil.** Concluído em 14/12/2026: rota `/perfil` com `auth` (não `verified`, para permitir corrigir e-mail digitado errado). Editar nome; trocar e-mail exige senha atual, zera `email_verified_at` e reenvia o link; trocar senha exige senha atual e derruba as outras sessões (`AuthenticateSession` + `logoutOtherDevices`); toggle `users.show_in_ranking`; tudo auditado sem gravar e-mail/hash. Componente `Profile`, UseCases `UpdateProfileName/Email/Password` e `UpdateRankingPreference`, `UserRepositoryInterface` e migration `show_in_ranking`. Testes: acesso guest/não verificado, nome, e-mail (senha, duplicado, mesmo endereço, reverificação e reenvio), senha (senha atual, regras, revogação de sessão antiga) e opt-out do ranking.
 - [ ] **Ranking mensal.** Pontuação = sessões concluídas + episódios reivindicados no mês (atribuídos pelo `ended_at`). Só `completed`; apenas usuários verificados (isso exclui a conta técnica legada); opt-out por `show_in_ranking`; nome completo; top 50 + posição do usuário; bordas do mês em `America/Sao_Paulo`; cache de 5 min e índice `focus_sessions(status, ended_at)`. Consulta cross-user vive em `LeaderboardRepository`, separada do repositório escopado por usuário.
 
 ---
@@ -318,7 +319,8 @@ Antes de considerar uma tarefa concluída:
 - **Deploy automático:** o job `deploy` do `deploy.yml` é gated por `DEPLOY_ENABLED=true` e só roda após CI verde na `main`; sem a variável ele fica `skipped`. Não remova o gate para "testar" em produção.
 - **Dependabot major:** não misture major com minor/patch no mesmo grupo. O PR do grupo Laravel tentou subir o Livewire 3→4 e falhou em `EmailVerificationTest` (o middleware `verified` deixou de ser reaplicado no update). Os majors de Livewire/PHPUnit estão ignorados no `dependabot.yml`; remova o ignore só numa migração dedicada.
 - **Preflight cancelado:** `concurrency` do `deploy.yml` fica no job `deploy`, não no workflow; se voltar para o topo, PRs simultâneos cancelam o preflight uns dos outros.
-- **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; o envio da verificação acontece **fora** da transação. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
+- **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; a notificação é enviada depois do save, sem transação em volta. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
+- **Troca de senha/sessões:** `AuthenticateSession` fica no grupo `web`; `logoutOtherDevices` só invalida as outras sessões porque o middleware regrava o hash no fim do request. Testes que trocam de usuário no meio do teste precisam de `flushSession()`, senão o hash antigo derruba a requisição.
 - **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view.
 
 ---

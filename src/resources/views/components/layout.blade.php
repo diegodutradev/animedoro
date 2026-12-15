@@ -19,10 +19,11 @@
                     <p class="text-xs text-paper/40 mt-0.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
                 @endauth
             </div>
-            <nav class="flex gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:text-sm">
+            <nav class="flex flex-wrap justify-center gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:text-sm">
                 <a href="/" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
                 <a href="/animes" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
                 <a href="/dashboard" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
+                <a href="/perfil" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('perfil') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Perfil</a>
                 <form method="POST" action="/logout" class="contents">
                     @csrf
                     <button type="submit" class="px-3 sm:px-4 py-1.5 rounded-full text-paper/50 hover:text-paper/80 transition-colors">Sair</button>

@@ -30,6 +30,7 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'show_in_ranking' => true,
         ];
     }
 
@@ -40,6 +41,16 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the user opted out of the monthly ranking.
+     */
+    public function hiddenFromRanking(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'show_in_ranking' => false,
         ]);
     }
 }

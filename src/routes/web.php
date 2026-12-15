@@ -39,6 +39,10 @@ Route::post('/email/verification-notification', function () {
     return back()->with('notice', 'Link de confirmação reenviado — confere seu e-mail.');
 })->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
+// O perfil fica acessível sem `verified`: se o usuário digitou o e-mail errado,
+// ele precisa conseguir corrigir o endereço e reenviar a confirmação.
+Route::view('/perfil', 'profile')->middleware('auth')->name('profile');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('/', 'home');
     Route::view('/animes', 'animes');
