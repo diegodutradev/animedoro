@@ -55,6 +55,10 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($unverified);
 
+        // A sessão anterior era do usuário verificado; sem limpá-la, o
+        // AuthenticateSession derrubaria a requisição antes do `verified`.
+        $this->flushSession();
+
         $response = $this->postJson('/livewire/update', [
             'components' => [[
                 'snapshot' => json_encode($snapshot),
