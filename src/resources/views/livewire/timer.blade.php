@@ -13,8 +13,30 @@
                 </div>
             </div>
 
-            <p class="text-paper/50 mt-8 mb-6 max-w-xs mx-auto px-4">
-                {{ $plannedMinutes }} minutos de foco — no final, um episódio de anime te espera.
+            <div class="mt-8 max-w-sm mx-auto px-4">
+                <div class="grid grid-cols-2 gap-1.5 rounded-2xl bg-white/5 border border-white/10 p-1.5">
+                    @foreach ($modes as $mode)
+                        <button type="button"
+                                wire:click="$set('selectedMode', '{{ $mode->value }}')"
+                                class="rounded-xl px-3 py-2.5 text-left transition-all duration-200
+                                       {{ $selectedMode === $mode->value
+                                           ? 'bg-reward-glow text-ink shadow-lg shadow-reward-glow/20'
+                                           : 'text-paper/60 hover:bg-white/5 hover:text-paper/80' }}">
+                            <span class="block text-sm font-display font-semibold">{{ $mode->label() }}</span>
+                            <span class="block text-[11px] mt-0.5 {{ $selectedMode === $mode->value ? 'text-ink/70' : 'text-paper/40' }}">
+                                {{ $mode->description() }}
+                            </span>
+                        </button>
+                    @endforeach
+                </div>
+                @error('selectedMode') <p class="text-rose-300 text-xs mt-2">{{ $message }}</p> @enderror
+                <p class="text-[11px] text-paper/40 mt-2">
+                    Cada bloco concluído libera 1 episódio. O episódio registrado vale +1 ponto no ranking.
+                </p>
+            </div>
+
+            <p class="text-paper/50 mt-6 mb-6 max-w-xs mx-auto px-4">
+                {{ $plannedMinutes }} minutos de foco no modo {{ ucfirst($selectedMode) }} — no final, um episódio de anime te espera.
             </p>
 
             <button wire:click="start"
@@ -61,6 +83,11 @@
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
                     <p class="font-timer text-4xl sm:text-5xl font-bold tabular-nums" x-text="display"></p>
                     <p class="text-paper/50 text-sm mt-2">{{ $isPaused ? 'foco pausado' : 'foco em andamento' }}</p>
+                    @if ($activeMode)
+                        <p class="text-[11px] uppercase tracking-wide text-focus-glow/80 mt-1">
+                            {{ ucfirst($activeMode) }} · {{ $plannedMinutes }} min
+                        </p>
+                    @endif
                 </div>
             </div>
 

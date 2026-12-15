@@ -32,6 +32,7 @@ class AuditTrailTest extends TestCase
         $this->assertSame($session->getMorphClass(), $entry->subject_type);
         $this->assertSame($session->id, $entry->subject_id);
         $this->assertSame($session->planned_minutes, $entry->properties['planned_minutes']);
+        $this->assertSame('hard', $entry->properties['mode']);
     }
 
     public function test_claiming_a_reward_is_audited_with_the_episode(): void

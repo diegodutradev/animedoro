@@ -2,6 +2,7 @@
 
 namespace App\UseCases\FocusSession;
 
+use App\Domain\FocusMode;
 use App\Exceptions\DomainRuleViolation;
 use App\Models\FocusSession;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
@@ -15,21 +16,18 @@ class StartFocusSessionUseCase
         private readonly FocusSessionRepositoryInterface $focusSessions,
     ) {}
 
-    public function execute(): FocusSession
+    public function execute(FocusMode $mode = FocusMode::Hard): FocusSession
     {
-        $plannedMinutes = config('focus.duration_minutes', 60);
-
-        if ($plannedMinutes < 1) {
-            throw new DomainRuleViolation(
-                'A duração da sessão deve ser maior que zero.'
-            );
-        }
+        // A duração vem do modo, nunca do cliente: o Livewire envia apenas
+        // `easy` ou `hard` e o servidor decide quantos minutos gravar.
+        $plannedMinutes = $mode->durationMinutes();
 
         // A checagem de sessão ativa e a criação são atômicas no repositório:
         // duas requisições concorrentes não podem criar duas sessões.
         $session = $this->focusSessions->createIfNoActive([
             'started_at' => now(),
             'planned_minutes' => $plannedMinutes,
+            'mode' => $mode->value,
             'status' => FocusSession::STATUS_IN_PROGRESS,
         ]);
 
@@ -41,6 +39,7 @@ class StartFocusSessionUseCase
 
         $this->recordActivity('focus_session.started', $session, [
             'planned_minutes' => $session->planned_minutes,
+            'mode' => $session->mode->value,
         ], $session->user_id);
 
         return $session;
