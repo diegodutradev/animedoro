@@ -126,8 +126,8 @@ class Profile extends Component
         $this->dispatch(
             'toast',
             message: $this->show_in_ranking
-                ? 'Você aparece no ranking mensal.'
-                : 'Você não aparece mais no ranking mensal.',
+                ? 'Você aparece nos rankings mensal e geral.'
+                : 'Você não aparece mais nos rankings.',
         );
     }
 

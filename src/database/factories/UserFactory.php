@@ -45,7 +45,7 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the user opted out of the monthly ranking.
+     * Indicate that the user opted out of the ranking.
      */
     public function hiddenFromRanking(): static
     {
