@@ -26,6 +26,9 @@ class GetDashboardMetricsUseCaseTest extends TestCase
         $result = (new GetDashboardMetricsUseCase($focusSessions, $animes))->execute();
 
         $this->assertSame(75, $result['completionRate']); // 3 de 4 sessões
+        $this->assertSame(4, $result['totalSessions']);
+        $this->assertSame(3, $result['completedSessions']);
+        $this->assertSame(1, $result['cancelledSessions']);
     }
 
     public function test_completion_rate_is_zero_with_no_sessions(): void
@@ -43,5 +46,7 @@ class GetDashboardMetricsUseCaseTest extends TestCase
         $result = (new GetDashboardMetricsUseCase($focusSessions, $animes))->execute();
 
         $this->assertSame(0, $result['completionRate']);
+        $this->assertSame(0, $result['completedSessions']);
+        $this->assertSame(0, $result['cancelledSessions']);
     }
 }
