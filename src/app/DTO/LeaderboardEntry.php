@@ -28,4 +28,36 @@ final readonly class LeaderboardEntry
             focusMinutes: intdiv(max(0, (int) $row->focus_seconds), 60),
         );
     }
+
+    /**
+     * O Laravel 13 bloqueia desserialização de objetos no cache por padrão
+     * (`cache.serializable_classes = false`). Guardamos só escalares e
+     * reidratamos o DTO na saída para o cache continuar seguro e funcional.
+     *
+     * @return array{user_id: int, name: string, position: int, points: int, focus_minutes: int}
+     */
+    public function toCacheArray(): array
+    {
+        return [
+            'user_id' => $this->userId,
+            'name' => $this->name,
+            'position' => $this->position,
+            'points' => $this->points,
+            'focus_minutes' => $this->focusMinutes,
+        ];
+    }
+
+    /**
+     * @param  array{user_id: int, name: string, position: int, points: int, focus_minutes: int}  $data
+     */
+    public static function fromCacheArray(array $data): self
+    {
+        return new self(
+            userId: (int) $data['user_id'],
+            name: (string) $data['name'],
+            position: (int) $data['position'],
+            points: (int) $data['points'],
+            focusMinutes: (int) $data['focus_minutes'],
+        );
+    }
 }

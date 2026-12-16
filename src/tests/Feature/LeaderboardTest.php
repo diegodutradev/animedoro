@@ -2,15 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\DTO\LeaderboardEntry;
 use App\Livewire\Leaderboard;
 use App\Models\FocusSession;
 use App\Models\User;
+use App\Repositories\Contracts\LeaderboardRepositoryInterface;
+use App\Support\LeaderboardCache;
 use App\UseCases\Leaderboard\GetAllTimeLeaderboardUseCase;
 use App\UseCases\Leaderboard\GetMonthlyLeaderboardUseCase;
 use App\UseCases\Profile\UpdateRankingPreferenceUseCase;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -321,6 +326,124 @@ class LeaderboardTest extends TestCase
             ->assertSet('period', Leaderboard::PERIOD_ALL_TIME)
             ->call('setPeriod', Leaderboard::PERIOD_MONTHLY)
             ->assertSee('Ranking mensal');
+    }
+
+    public function test_cached_rankings_are_stored_as_plain_arrays_and_rehydrated_from_database_cache(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        config([
+            'cache.default' => 'database',
+            'cache.serializable_classes' => false,
+        ]);
+
+        $user = User::factory()->create(['name' => 'Ana']);
+
+        $this->completedSession($user, 'hard');
+
+        $monthly = app(GetMonthlyLeaderboardUseCase::class);
+        $allTime = app(GetAllTimeLeaderboardUseCase::class);
+
+        // A segunda leitura vem do cache do banco; com objetos serializados
+        // ela falharia porque `serializable_classes` bloqueia a classe.
+        foreach ([1, 2] as $attempt) {
+            $result = $monthly->execute($user->id);
+
+            $this->assertInstanceOf(LeaderboardEntry::class, $result['top'][0]);
+            $this->assertSame('Ana', $result['top'][0]->name);
+            $this->assertSame(2, $result['top'][0]->points);
+            $this->assertSame(1, $result['me']->position);
+
+            $allTimeResult = $allTime->execute($user->id);
+
+            $this->assertInstanceOf(LeaderboardEntry::class, $allTimeResult['top'][0]);
+            $this->assertSame('Ana', $allTimeResult['top'][0]->name);
+            $this->assertSame(2, $allTimeResult['me']->points);
+        }
+
+        $this->assertTrue(Cache::has(LeaderboardCache::topKey(LeaderboardCache::monthKey(Carbon::now()))));
+        $this->assertTrue(Cache::has(LeaderboardCache::allTimeTopKey()));
+    }
+
+    public function test_cached_individual_positions_outside_the_top_fifty_are_rehydrated_without_objects(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        config([
+            'cache.default' => 'database',
+            'cache.serializable_classes' => false,
+        ]);
+
+        $entry = new LeaderboardEntry(
+            userId: 77,
+            name: 'Fora do Top',
+            position: 51,
+            points: 3,
+            focusMinutes: 120,
+        );
+
+        $repository = new class($entry) implements LeaderboardRepositoryInterface
+        {
+            public int $topCalls = 0;
+
+            public int $topAllTimeCalls = 0;
+
+            public int $userCalls = 0;
+
+            public int $userAllTimeCalls = 0;
+
+            public function __construct(private readonly LeaderboardEntry $entry) {}
+
+            public function top(CarbonInterface $from, CarbonInterface $to, int $limit = 50): Collection
+            {
+                $this->topCalls++;
+
+                return collect();
+            }
+
+            public function forUser(CarbonInterface $from, CarbonInterface $to, int $userId): ?LeaderboardEntry
+            {
+                $this->userCalls++;
+
+                return $this->entry;
+            }
+
+            public function topAllTime(int $limit = 50): Collection
+            {
+                $this->topAllTimeCalls++;
+
+                return collect();
+            }
+
+            public function forUserAllTime(int $userId): ?LeaderboardEntry
+            {
+                $this->userAllTimeCalls++;
+
+                return $this->entry;
+            }
+        };
+
+        $monthly = new GetMonthlyLeaderboardUseCase($repository);
+        $allTime = new GetAllTimeLeaderboardUseCase($repository);
+
+        foreach ([1, 2] as $attempt) {
+            $monthlyResult = $monthly->execute(77);
+
+            $this->assertInstanceOf(LeaderboardEntry::class, $monthlyResult['me']);
+            $this->assertSame('Fora do Top', $monthlyResult['me']->name);
+            $this->assertSame(51, $monthlyResult['me']->position);
+
+            $allTimeResult = $allTime->execute(77);
+
+            $this->assertInstanceOf(LeaderboardEntry::class, $allTimeResult['me']);
+            $this->assertSame('Fora do Top', $allTimeResult['me']->name);
+            $this->assertSame(3, $allTimeResult['me']->points);
+        }
+
+        $this->assertSame(1, $repository->topCalls);
+        $this->assertSame(1, $repository->userCalls);
+        $this->assertSame(1, $repository->topAllTimeCalls);
+        $this->assertSame(1, $repository->userAllTimeCalls);
     }
 
     public function test_the_ranking_is_cached_for_five_minutes(): void

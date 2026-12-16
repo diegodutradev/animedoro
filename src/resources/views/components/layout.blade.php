@@ -8,6 +8,16 @@
         'bg-focus-deep': $store.theme.state === 'focus',
         'bg-reward-deep': $store.theme.state === 'reward',
       }"
+      @if (isset($activeFocusSession) && $activeFocusSession)
+          data-focus-active="true"
+          data-focus-started-at="{{ $activeFocusSession->started_at->toIso8601String() }}"
+          data-focus-planned-minutes="{{ $activeFocusSession->planned_minutes }}"
+          data-focus-total-paused-seconds="{{ $activeFocusSession->total_paused_seconds }}"
+          data-focus-paused="{{ $activeFocusSession->paused_at ? 'true' : 'false' }}"
+          @if ($activeFocusSession->paused_at)
+              data-focus-paused-at="{{ $activeFocusSession->paused_at->toIso8601String() }}"
+          @endif
+      @endif
       class="text-paper min-h-screen transition-colors duration-700 ease-in-out">
     <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10">
         <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 md:flex-row md:justify-between">
