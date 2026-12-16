@@ -8,7 +8,7 @@
 
 ## 1. Visão rápida
 
-- **Produto:** timer de foco (Pomodoro) com modos **Easy** (40 min) e **Hard** (60 min); ao concluir um bloco, o usuário desbloqueia um episódio de anime e acumula pontos no ranking mensal.
+- **Produto:** timer de foco (Pomodoro) com modos **Easy** (40 min) e **Hard** (60 min); ao concluir um bloco, o usuário desbloqueia um episódio de anime e acumula pontos no ranking mensal e no ranking geral (all-time).
 - **Stack:** PHP 8.3, Laravel 13, Livewire 3, MySQL 8.4, Tailwind/Vite, Docker Compose.
 - **Código da aplicação:** `src/`
 - **Infra local:** `docker-compose.yml`, `docker/`
@@ -57,8 +57,8 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 135 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
-- A suíte atual tem 177 testes / 611 asserções; inclui `TimerFrontendTest` para o cleanup do timer no Alpine.
+- O baseline do Pint está normalizado (`pint --test` passa em 138 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- A suíte atual tem 183 testes / 660 asserções; inclui `TimerFrontendTest` (cleanup do timer no Alpine), `DashboardTest` (placeholder de capa) e `LayoutFrontendTest` (navbar em linha única).
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -166,18 +166,18 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Sessões canceladas contam apenas o tempo efetivamente decorrido, conforme decisão de produto.
 - Episódios assistidos contam apenas recompensas realmente reivindicadas; se o anime for removido depois, o episódio permanece no histórico (a recompensa aconteceu).
 - Animes removidos (soft delete) não aparecem na biblioteca nem nas sugestões de recompensa e não contam em `completedCount()`. O histórico de sessões usa `withTrashed()` para preservar o título e o contexto; a remoção não apaga sessões nem episódios já reivindicados.
-- Pontos do ranking: sessão `completed` em Easy = 1, em Hard = 2; cada episódio reivindicado soma +1. Sessão cancelada não pontua; recompensa pulada mantém só os pontos do bloco.
+- Pontos dos rankings (mensal e geral): sessão `completed` em Easy = 1, em Hard = 2; cada episódio reivindicado soma +1. Sessão cancelada não pontua; recompensa pulada mantém só os pontos do bloco.
 
-### 4.5 Ranking mensal
+### 4.5 Rankings (mensal e geral)
 
-- É a única consulta cross-user do app e vive em `LeaderboardRepository`, nunca no repositório escopado por usuário.
+- São a única consulta cross-user do app e vivem em `LeaderboardRepository`, nunca no repositório escopado por usuário. A mesma query parametrizada atende os dois períodos.
 - Participam apenas usuários verificados (`email_verified_at`) e com `show_in_ranking = true`.
-- Só entra quem pontuou no mês; usuários sem pontos não aparecem.
-- Pontos = sessões `completed` do mês (Easy 1, Hard 2) + episódios reivindicados (`episode_watched`). Canceladas não pontuam.
-- O mês é o de `America/Sao_Paulo`, mas os limites são convertidos para UTC na consulta porque `ended_at` é gravado em UTC.
-- Desempate: minutos focados **somente de sessões concluídas**; nome e id garantem ordem determinística.
+- **Mensal:** só entra quem pontuou no mês corrente; o mês é o de `America/Sao_Paulo`, com limites convertidos para UTC na consulta porque `ended_at` é gravado em UTC.
+- **Geral (all-time):** soma todas as sessões concluídas e episódios reivindicados do histórico; usuários sem pontos no mês atual continuam aparecendo se já pontuaram algum dia.
+- Pontos = sessões `completed` (Easy 1, Hard 2) + episódios reivindicados (`episode_watched`). Canceladas não pontuam em nenhum período.
+- Desempate: minutos focados **somente de sessões concluídas** (no mês ou no histórico, conforme o período); nome e id garantem ordem determinística.
 - Saída: top 50 + posição do usuário; nome completo é o único dado pessoal exposto. Nunca exponha e-mail nem id interno na view.
-- Cache de 5 minutos para a lista e para a posição individual. O opt-out deve invalidar o cache na hora (`LeaderboardCache::forgetForUser`).
+- Cache de 5 minutos para lista e posição individual em cada período (`LeaderboardCache`). O opt-out deve invalidar os dois na hora (`LeaderboardCache::forgetForUser`).
 
 ### 4.6 Isolamento entre usuários
 
@@ -227,7 +227,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 ### 5.5 Dependências e infra
 
-- Laravel/Livewire/Pint foram atualizados em 13/12/2026 e `composer audit` está limpo. Rode `composer audit` no CI para manter isso.
+- Laravel/Livewire/Pint foram atualizados em 13/12/2026; em 16/12/2026 os componentes Symfony do lockfile foram atualizados de 7.4.26 para 7.4.27 para zerar novos advisories. `composer audit` está limpo; rode-o no CI para manter isso.
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
 - Para uma VPS única (Hostinger ou Oracle), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY.md`.
 - CI roda em `.github/workflows/ci.yml`; o deploy em `deploy.yml` só executa após CI verde na `main` e com `DEPLOY_ENABLED=true`. Detalhes em `docs/CI-CD.md`.
@@ -248,7 +248,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **H1 — Bypass da recompensa.** Corrigido em 13/12/2026: `RegisterEpisodeWatchedUseCase` valida estado/claim/ownership, roda em transação, usa `findForUpdate` no anime e `claimReward` com update condicional; `Timer::registerEpisode` exige `awaiting_reward` e escopa o anime ao usuário. Testes: in_progress, cancelled, já reivindicada, outro usuário, episódio > total, anime completed e corrida perdida.
 - [x] **H2 — Ciclo de vida sem guardas.** Corrigido em 13/12/2026: transições intencionais no repositório (`markPaused`/`markResumed`/`markCancelled`/`markCompleted`) com update condicional e checagem de linhas afetadas; `ended_at` imutável e completo grava o deadline. Testes: cancelar completed, pause duplo, resume cancelled, segundo cancel e sessão inexistente.
 - [x] **H3 — Sem rate limiting no login/registro.** Corrigido em 13/12/2026: `RateLimiter` com 5 tentativas/minuto (login por e-mail+IP, registro por IP), lockout e mensagens genéricas. Testes de bloqueio em ambos os fluxos.
-- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde.
+- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde. Em 16/12/2026, novos advisories em componentes Symfony 7.4.26 exigiram atualização para 7.4.27 no lockfile, mantendo o audit limpo.
 - [x] **H5 — `verified` não persiste no Livewire.** Corrigido em 13/12/2026: `EnsureEmailIsVerified` registrado em `AppServiceProvider::boot()` via `Livewire::addPersistentMiddleware(...)`. Teste `POST /livewire/update` com snapshot válido e usuário não verificado retorna 403 sem criar sessão.
 
 ### P1 — Curto prazo
@@ -283,6 +283,8 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **Modos de foco.** Concluído em 15/12/2026: enum `FocusMode` (duração/pontos), coluna `focus_sessions.mode` (`easy`/`hard`, default `hard` para backfill), `planned_minutes` derivado no servidor, seletor por sessão no timer e selo no histórico. Testes: duração/pontos, start easy/hard, modo inválido, restauração de sessão ativa e conclusão em 40 min.
 - [x] **Ranking mensal.** Concluído em 15/12/2026: `LeaderboardRepository` cross-user com CTE + `ROW_NUMBER()`, pontos por modo da sessão `completed` + episódios reivindicados, mês de São Paulo, desempate por minutos de sessões concluídas, top 50 + posição do usuário, apenas verificados e com `show_in_ranking`, cache de 5 min e invalidação no opt-out. Migration adiciona índice global `focus_sessions(status, ended_at)`. Testes: acesso guest/não verificado, pontos por modo, canceladas, episódio +1, bordas do mês, opt-out, desempate, top 50, cache e não exposição de e-mail.
 - [x] **Vitrine e cleanup do timer.** Concluído em 15/12/2026: capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking e perfil), README com preview e seção de deploy em VPS única (Hostinger KVM 1 + Caddy), roadmap de publicação e `TimerFrontendTest`. O timer passou a limpar o intervalo no hook `destroy()` do Alpine (`fix/timer-cleanup`), eliminando o `TypeError` de `$cleanup`.
+- [x] **Ranking geral.** Concluído em 16/12/2026: aba Geral em `/ranking` ao lado do Mensal, `GetAllTimeLeaderboardUseCase`, métodos `topAllTime`/`forUserAllTime` no repositório com a mesma query parametrizada, chaves de cache próprias de 5 min e invalidação conjunta no opt-out. Textos do perfil passaram a falar em rankings mensal e geral. Testes: acumulação histórica + desempate, privacidade/canceladas, cache de 5 min, alternância de abas/período inválido, top 50 e opt-out nos dois períodos.
+- [x] **Navbar e placeholder do dashboard.** Concluído em 16/12/2026: header em linha no desktop (`md:flex-row`), nav com `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap`; histórico do dashboard ganhou placeholder `data-thumbnail-placeholder` do mesmo tamanho da capa para sessões sem anime/capa. Testes: `LayoutFrontendTest` e `DashboardTest`. Capturas em `docs/screenshots/` recapturadas em 16/12/2026, incluindo `ranking-geral.png`.
 
 ---
 
@@ -340,9 +342,10 @@ Antes de considerar uma tarefa concluída:
 - **Preflight cancelado:** `concurrency` do `deploy.yml` fica no job `deploy`, não no workflow; se voltar para o topo, PRs simultâneos cancelam o preflight uns dos outros.
 - **Perfil/e-mail:** trocar e-mail exige senha atual e zera `email_verified_at`; a notificação é enviada depois do save, sem transação em volta. `/perfil` usa só `auth` de propósito — `verified` impediria corrigir um e-mail digitado errado.
 - **Troca de senha/sessões:** `AuthenticateSession` fica no grupo `web`; `logoutOtherDevices` só invalida as outras sessões porque o middleware regrava o hash no fim do request. Testes que trocam de usuário no meio do teste precisam de `flushSession()`, senão o hash antigo derruba a requisição.
-- **Ranking cross-user:** é a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view. O mês é de `America/Sao_Paulo` (converta para UTC na consulta), o desempate usa minutos de sessões concluídas e o opt-out precisa invalidar o cache (`LeaderboardCache::forgetForUser`). Nunca derive pontos de `planned_minutes`: use o `mode`.
+- **Rankings cross-user:** são a única consulta global do app. Mantenha no `LeaderboardRepository`, nunca no repositório escopado por usuário, e filtre por `email_verified_at` + `show_in_ranking`. Não exponha e-mail nem ID interno na view. A mesma query parametrizada atende mensal (mês de `America/Sao_Paulo` convertido para UTC) e geral (sem filtro de período); o desempate usa minutos de sessões concluídas e o opt-out precisa invalidar os dois caches (`LeaderboardCache::forgetForUser`). Nunca derive pontos de `planned_minutes`: use o `mode`. O período do componente `Leaderboard` é `#[Locked]` e só muda por `setPeriod()` com validação.
 - **Cleanup do timer no Alpine:** o Alpine não possui o magic `$cleanup`; o intervalo de 1s é limpo no método `destroy()` do objeto `Alpine.data('animedoroTimer', ...)`. Não troque por `$cleanup` nem remova o `destroy()`, senão o console recebe `TypeError` e intervals ficam vivos após o morph do Livewire. `TimerFrontendTest` guarda essa regressão.
 - **Capturas da vitrine:** as imagens em `docs/screenshots/` são reais do app local (dados de demonstração); ao mudar a UI, recapture e mantenha os caminhos referenciados no README.
+- **Navbar e histórico do dashboard:** o menu usa `md:flex-row`, `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap` para não quebrar em duas linhas no desktop; `LayoutFrontendTest` guarda isso. Sessões sem anime/capa no histórico usam o placeholder `data-thumbnail-placeholder` com `w-8 h-11` (mesmo tamanho da capa) e `aria-hidden="true"`; `DashboardTest` cobre.
 
 ---
 
