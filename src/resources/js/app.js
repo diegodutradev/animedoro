@@ -22,6 +22,108 @@ window.applyTheme = function (key) {
 
 window.applyTheme(localStorage.getItem('animedoro-theme') || 'yugen');
 
+// Contagem regressiva global no título da aba. A página de foco atualiza o
+// estado pelo Livewire; as demais páginas autenticadas leem os data-* do body.
+const titleTicker = (() => {
+    let intervalId = null;
+    let state = null;
+
+    function stop() {
+        if (intervalId !== null) {
+            clearInterval(intervalId);
+            intervalId = null;
+        }
+    }
+
+    function remainingSeconds() {
+        if (!state || !state.startedAt) {
+            return 0;
+        }
+
+        const endsAt = new Date(state.startedAt).getTime()
+            + (state.plannedMinutes * 60 + state.totalPausedSeconds) * 1000;
+        const anchor = (state.isPaused && state.pausedAt)
+            ? new Date(state.pausedAt).getTime()
+            : Date.now();
+
+        return Math.max(0, Math.round((endsAt - anchor) / 1000));
+    }
+
+    function format(seconds) {
+        const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const rest = (seconds % 60).toString().padStart(2, '0');
+
+        return `${minutes}:${rest}`;
+    }
+
+    function render() {
+        if (!state) {
+            document.title = 'Animedoro';
+            stop();
+            return;
+        }
+
+        const remaining = remainingSeconds();
+        const display = format(remaining);
+
+        document.title = state.isPaused
+            ? `⏸ ${display} · Animedoro`
+            : `${display} · Animedoro`;
+
+        if (!state.isPaused && remaining <= 0) {
+            stop();
+        }
+    }
+
+    function sync(nextState) {
+        stop();
+
+        state = nextState && nextState.status === 'in_progress' && nextState.startedAt
+            ? {
+                status: nextState.status,
+                startedAt: nextState.startedAt,
+                plannedMinutes: Number(nextState.plannedMinutes || 0),
+                totalPausedSeconds: Number(nextState.totalPausedSeconds || 0),
+                isPaused: Boolean(nextState.isPaused),
+                pausedAt: nextState.pausedAt || null,
+            }
+            : null;
+
+        render();
+
+        if (state && !state.isPaused && remainingSeconds() > 0) {
+            intervalId = setInterval(render, 1000);
+        }
+    }
+
+    function initFromLayout() {
+        const data = document.body ? document.body.dataset : {};
+
+        if (data.focusActive !== 'true' || !data.focusStartedAt) {
+            return;
+        }
+
+        sync({
+            status: 'in_progress',
+            startedAt: data.focusStartedAt,
+            plannedMinutes: data.focusPlannedMinutes,
+            totalPausedSeconds: data.focusTotalPausedSeconds,
+            isPaused: data.focusPaused === 'true',
+            pausedAt: data.focusPausedAt,
+        });
+    }
+
+    return { sync, stop, render, initFromLayout };
+})();
+
+window.animedoroTitle = titleTicker;
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => titleTicker.initFromLayout(), { once: true });
+} else {
+    titleTicker.initFromLayout();
+}
+
 document.addEventListener('alpine:init', () => {
     Alpine.store('theme', { state: 'idle' });
 
@@ -56,8 +158,16 @@ document.addEventListener('alpine:init', () => {
                 : status === 'awaiting_reward' ? 'reward'
                 : 'idle';
 
+            window.animedoroTitle.sync({
+                status,
+                startedAt: this.$wire.startedAt,
+                plannedMinutes: this.$wire.plannedMinutes,
+                totalPausedSeconds: this.$wire.totalPausedSeconds,
+                isPaused: this.$wire.isPaused,
+                pausedAt: this.$wire.pausedAt,
+            });
+
             if (status !== 'in_progress' || !this.$wire.startedAt) {
-                document.title = 'Animedoro';
                 this.display = '--:--';
                 return;
             }
@@ -93,7 +203,6 @@ document.addEventListener('alpine:init', () => {
             const m = Math.floor(this.remaining / 60).toString().padStart(2, '0');
             const s = (this.remaining % 60).toString().padStart(2, '0');
             this.display = `${m}:${s}`;
-            document.title = this.isPaused ? `⏸ ${this.display} · Animedoro` : `${this.display} · Animedoro`;
         },
 
         playCompletionSound() {

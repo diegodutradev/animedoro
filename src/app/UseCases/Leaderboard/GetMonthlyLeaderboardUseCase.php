@@ -30,20 +30,31 @@ class GetMonthlyLeaderboardUseCase
         $to = $now->addMonthNoOverflow()->startOfMonth()->utc();
         $monthKey = LeaderboardCache::monthKey($now);
 
-        $top = Cache::remember(
+        $topRows = Cache::remember(
             LeaderboardCache::topKey($monthKey),
             LeaderboardCache::TTL_SECONDS,
-            fn () => $this->leaderboard->top($from, $to, self::TOP_LIMIT),
+            fn () => $this->leaderboard->top($from, $to, self::TOP_LIMIT)
+                ->map(fn (LeaderboardEntry $entry) => $entry->toCacheArray())
+                ->all(),
         );
+
+        $top = collect($topRows)
+            ->map(fn (array $row) => LeaderboardEntry::fromCacheArray($row))
+            ->values();
 
         // Quem está no top 50 não precisa de uma segunda consulta: a posição já
         // veio na lista compartilhada. Só quem ficou de fora consulta a própria.
-        $me = $top->firstWhere('userId', $userId)
-            ?? Cache::remember(
+        $me = $top->firstWhere('userId', $userId);
+
+        if (! $me) {
+            $meRow = Cache::remember(
                 LeaderboardCache::userKey($monthKey, $userId),
                 LeaderboardCache::TTL_SECONDS,
-                fn () => $this->leaderboard->forUser($from, $to, $userId),
+                fn () => $this->leaderboard->forUser($from, $to, $userId)?->toCacheArray(),
             );
+
+            $me = $meRow === null ? null : LeaderboardEntry::fromCacheArray($meRow);
+        }
 
         return [
             'monthLabel' => Str::ucfirst(

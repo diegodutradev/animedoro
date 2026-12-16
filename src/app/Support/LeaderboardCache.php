@@ -18,9 +18,13 @@ final class LeaderboardCache
 
     public const TIMEZONE = 'America/Sao_Paulo';
 
+    // Versão nas chaves para não reaproveitar entradas antigas gravadas com
+    // objetos (incompatíveis com `cache.serializable_classes = false`).
+    private const KEY_PREFIX = 'leaderboard:v2:';
+
     public static function monthKey(CarbonInterface $moment): string
     {
-        return 'leaderboard:'.$moment->copy()->setTimezone(self::TIMEZONE)->format('Y-m');
+        return self::KEY_PREFIX.$moment->copy()->setTimezone(self::TIMEZONE)->format('Y-m');
     }
 
     public static function topKey(string $monthKey): string
@@ -35,7 +39,7 @@ final class LeaderboardCache
 
     public static function allTimeKey(): string
     {
-        return 'leaderboard:all-time';
+        return self::KEY_PREFIX.'all-time';
     }
 
     public static function allTimeTopKey(): string

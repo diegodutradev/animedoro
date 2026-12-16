@@ -73,7 +73,7 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 - **Modos Easy e Hard por sessão:** o usuário escolhe antes de iniciar. **Easy** dura 40 minutos e vale 1 ponto por bloco; **Hard** dura 60 minutos e vale 2 pontos. O modo fica gravado na sessão (`focus_sessions.mode`), é imutável durante o foco e o servidor deriva a duração — o cliente nunca envia `planned_minutes`.
 - **Pausa persistida no banco:** Armazena `paused_at` e `total_paused_seconds`. O prazo real é calculado no servidor (`started_at + planned_minutes + total_paused_seconds`), garantindo precisão mesmo após refresh ou fechamento do navegador.
 - **Contabilização parcial:** Cancelar uma sessão registra o tempo efetivamente focado (descontando pausas). Cancelar com o timer pausado fecha a pausa em aberto antes de contabilizar.
-- **Feedback nativo:** Contagem regressiva no título da aba, anel de progresso SVG e alerta sonoro via **Web Audio API** (sem dependência de arquivos `.mp3`).
+- **Feedback nativo:** Contagem regressiva no título da aba em **todas as páginas autenticadas** (Foco, Meus animes, Dashboard, Ranking e Perfil), com prefixo `⏸` quando o bloco está pausado; anel de progresso SVG e alerta sonoro via **Web Audio API** (sem dependência de arquivos `.mp3`).
 - **Trava de elegibilidade:** Bloqueia o início do foco caso o usuário não tenha animes na fila (`Pretendo assistir` ou `Assistindo`), exibindo aviso e direcionando para `/animes`.
 
 ### 🎬 Ciclo de Recompensa & Catálogo Inteligente
@@ -204,7 +204,7 @@ animedoro/
 - **Migração de API sem impacto no domínio:** O projeto iniciou usando a API REST da Jikan, que sofria com instabilidades (`504 Gateway Timeout` intermitentes). A migração para **AniList GraphQL** exigiu apenas criar `AniListAnimeApiRepository` e alterar um binding no `RepositoryServiceProvider`.
 - **Alpine.js para o tick do relógio:** Evitado `wire:poll` a cada segundo para não gerar uma requisição por segundo; o servidor é acionado apenas nas transições reais (`start`, `pause`, `resume`, `complete`, `cancel`).
 - **Sincronização de estado reativo no Livewire:** Uso de `wire:key` dinâmico e `$wire.$watch` para evitar que o morph do DOM deixe componentes Alpine desatualizados ou sobrescreva valores de inputs vindos do servidor.
-- **Prevenção de memory leaks no frontend:** o intervalo de 1s do timer é limpo no hook `destroy()` do objeto Alpine, evitando "timers zumbis" escrevendo no título da aba após trocas de estado e o `TypeError` do antigo `$cleanup` inexistente.
+- **Prevenção de memory leaks no frontend:** o intervalo de 1s do timer é limpo no hook `destroy()` do objeto Alpine; o script global do título (`animedoroTitle`) centraliza o ticker fora do componente e o timer apenas sincroniza o estado via `window.animedoroTitle.sync(...)`. Isso evita "timers zumbis" escrevendo no título após trocas de estado e o `TypeError` do antigo `$cleanup` inexistente.
 - **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
 - **Proteção da API externa:** A busca é limitada a 20 requisições por minuto por usuário/IP (`RateLimiter`) e o acesso à AniList usa timeout de 10s, retry com backoff e cache de 10 minutos.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
@@ -214,6 +214,7 @@ animedoro/
 - **Correlação de logs:** `AssignRequestId` aceita um `X-Request-Id` válido do proxy ou gera um UUID, injeta o valor no contexto de log e devolve o header na resposta; IDs recebidos são limitados a 64 caracteres.
 - **Reset de senha seguro:** pedidos e tentativas têm `RateLimiter`, a resposta é sempre genérica e o token é `#[Locked]` no componente Livewire, impedindo troca pelo cliente.
 - **Rankings cross-user isolados:** os rankings são a única consulta global do app e vivem em `LeaderboardRepository`, separados dos repositórios escopados por usuário. A mesma query parametrizada atende o mensal (filtro `ended_at` no fuso de São Paulo) e o geral (sem filtro de período); os pontos vêm de `CASE mode` (nunca de `planned_minutes`) e `ROW_NUMBER()` devolve top 50 + posição. Só nome, pontos, posição e minutos de desempate são expostos; e-mail e ID interno nunca vão para a view. Cada período tem cache próprio de 5 minutos e o opt-out invalida os dois na hora.
+- **Cache de rankings sem objetos:** o Laravel 13 bloqueia desserialização de classes no cache (`cache.serializable_classes = false`). Os rankings guardam apenas arrays escalares (`LeaderboardEntry::toCacheArray`/`fromCacheArray`) e reidratam o DTO na leitura, com chaves versionadas (`leaderboard:v2:`), evitando o erro 500 em cache hit.
 - **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
 ---
@@ -324,7 +325,7 @@ e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **183 testes / 660 asserções**:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **191 testes / 780 asserções**:
 
 ```bash
 docker compose exec app php artisan test
@@ -334,8 +335,8 @@ docker compose exec app php artisan test
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
-| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50 e cache). |
-| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; placeholder de capa no histórico do dashboard, navbar em linha única (`LayoutFrontendTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50 e cache em store `database` sem objetos). |
+| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; placeholder de capa no histórico do dashboard, navbar em linha única (`LayoutFrontendTest`), título global do timer nas 5 páginas autenticadas com estado pausado/isolamento (`TimerTitleTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
 
 Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
@@ -351,7 +352,7 @@ O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está
 - No ambiente local, `storage/` e `bootstrap/cache` recebem `chmod 777` no `entrypoint.sh`; a imagem de produção roda como uid 10001 com permissões restritas.
 - O envio de e-mails usa Mailpit no ambiente local; em produção a stack lê as credenciais SMTP de `.env.prod`.
 - Tailwind, fontes e scripts são compilados/servidos localmente via Vite; não há CDN em runtime.
-- No ambiente local, sessão/cache usam arquivo e a fila é síncrona; em produção (`docker-compose.vps.yml`/`prod.yml`), sessão/cache usam o MySQL (`SESSION_DRIVER=database`, `CACHE_STORE=database`, `SESSION_ENCRYPT=true`) e a fila é síncrona.
+- No ambiente local e em produção, sessão/cache usam o MySQL (`SESSION_DRIVER=database`, `CACHE_STORE=database`); em produção há ainda `SESSION_ENCRYPT=true` e a fila é síncrona.
 - As durações são fixas por modo (40 min no Easy e 60 min no Hard); ainda não há duração customizável.
 - Banco **MySQL-only**: `FIELD()`, `TIMESTAMPDIFF()`, CTE/`ROW_NUMBER()` e a coluna gerada `active_slot` exigem MySQL 8.0.13+; a suíte de testes também usa MySQL (`animedoro_test`), não SQLite.
 
@@ -370,6 +371,8 @@ O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
 - [x] **Timer resiliente (frontend):** cleanup do intervalo no hook `destroy()` do Alpine, com teste de regressão e sem o magic inexistente `$cleanup`.
+- [x] **Título global do timer:** contagem regressiva na aba em todas as páginas autenticadas (Foco, Meus animes, Dashboard, Ranking e Perfil), inclusive no estado pausado (`⏸`), via `data-focus-*` no layout e ticker global em `app.js` (sem scripts inline/CSP).
+- [x] **Cache dos rankings:** corrigido o erro 500 em cache hit causado pelo hardening `serializable_classes=false` do Laravel 13; o cache guarda apenas arrays escalares, reidrata `LeaderboardEntry` na leitura e usa chaves versionadas `leaderboard:v2:`.
 - [x] **Dependências:** componentes Symfony atualizados de 7.4.26 para 7.4.27 em 16/12/2026 após novos advisories, mantendo `composer audit` limpo.
 - [x] **Vitrine:** capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking mensal, ranking geral e perfil), recapturadas em 16/12/2026 com navbar em linha única, abas do ranking e placeholder no histórico, além do preview no README e do guia de deploy consolidado.
 - [ ] **Publicação em produção:** Contratar Hostinger KVM 1 + domínio, preencher `.env.prod`, ativar `DEPLOY_ENABLED=true` e validar o deploy automático na VPS.
