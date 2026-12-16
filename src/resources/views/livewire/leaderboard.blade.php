@@ -1,10 +1,31 @@
 <div>
     <div class="flex items-start justify-between gap-4 mb-2">
         <div>
-            <h2 class="font-display text-2xl font-bold">Ranking mensal</h2>
-            <p class="text-sm text-paper/50 mt-1">{{ $monthLabel }} · atualiza a cada 5 minutos</p>
+            <h2 class="font-display text-2xl font-bold">{{ $isAllTime ? 'Ranking geral' : 'Ranking mensal' }}</h2>
+            <p class="text-sm text-paper/50 mt-1">
+                {{ $isAllTime ? 'Todos os tempos' : $monthLabel }} · atualiza a cada 5 minutos
+            </p>
         </div>
         <span class="text-3xl" aria-hidden="true">🏆</span>
+    </div>
+
+    <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 mt-4 text-xs sm:text-sm"
+         role="tablist"
+         aria-label="Período do ranking">
+        <button type="button"
+                wire:click="setPeriod('{{ \App\Livewire\Leaderboard::PERIOD_MONTHLY }}')"
+                role="tab"
+                aria-selected="{{ $isAllTime ? 'false' : 'true' }}"
+                class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ $isAllTime ? 'text-paper/50 hover:text-paper/80' : 'bg-white/15 text-paper' }}">
+            Mensal
+        </button>
+        <button type="button"
+                wire:click="setPeriod('{{ \App\Livewire\Leaderboard::PERIOD_ALL_TIME }}')"
+                role="tab"
+                aria-selected="{{ $isAllTime ? 'true' : 'false' }}"
+                class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ $isAllTime ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">
+            Geral
+        </button>
     </div>
 
     <div class="flex flex-wrap gap-2 mb-3 mt-4">
@@ -19,13 +40,19 @@
     </div>
 
     <p class="text-xs text-paper/40 mb-6">
-        Só sessões concluídas pontuam; canceladas ficam de fora. Empate é desempatado pelos
-        minutos focados em sessões concluídas. Apenas contas verificadas participam.
+        @if ($isAllTime)
+            Soma de todas as sessões concluídas e episódios reivindicados desde o início.
+            Canceladas ficam de fora. Empate é desempatado pelos minutos focados em sessões
+            concluídas. Apenas contas verificadas participam.
+        @else
+            Só sessões concluídas pontuam; canceladas ficam de fora. Empate é desempatado pelos
+            minutos focados em sessões concluídas. Apenas contas verificadas participam.
+        @endif
     </p>
 
     <div class="space-y-2">
         @forelse ($top as $entry)
-            <div wire:key="leaderboard-{{ $entry->userId }}"
+            <div wire:key="leaderboard-{{ $period }}-{{ $entry->userId }}"
                  class="flex items-center gap-3 rounded-xl border p-4 transition-all duration-200
                         {{ $entry->userId === (int) auth()->id()
                             ? 'border-focus-glow/40 bg-focus-deep/30'
@@ -50,13 +77,18 @@
             </div>
         @empty
             <p class="text-paper/40 bg-white/5 border border-white/10 rounded-2xl p-6 text-center">
-                Ainda não há pontuação neste mês.<br>
-                <span class="text-sm text-paper/30">Conclua uma sessão de foco para abrir o ranking.</span>
+                @if ($isAllTime)
+                    Ainda não há pontuação no ranking geral.<br>
+                    <span class="text-sm text-paper/30">Conclua uma sessão de foco para abrir o ranking.</span>
+                @else
+                    Ainda não há pontuação neste mês.<br>
+                    <span class="text-sm text-paper/30">Conclua uma sessão de foco para abrir o ranking.</span>
+                @endif
             </p>
         @endforelse
     </div>
 
-    @if ($me && $me->position > \App\UseCases\Leaderboard\GetMonthlyLeaderboardUseCase::TOP_LIMIT)
+    @if ($me && ! $top->contains('userId', $me->userId))
         <div class="mt-6">
             <h3 class="text-sm font-semibold text-paper/60 mb-3 uppercase tracking-wide">Sua posição</h3>
             <div class="flex items-center gap-3 rounded-xl border border-focus-glow/40 bg-focus-deep/30 p-4">
@@ -77,7 +109,11 @@
         </div>
     @elseif (! $me && $top->isNotEmpty())
         <p class="mt-6 text-sm text-paper/50">
-            Você ainda não pontuou neste mês. Conclua uma sessão para entrar na disputa.
+            @if ($isAllTime)
+                Você ainda não pontuou no ranking geral. Conclua uma sessão para entrar na disputa.
+            @else
+                Você ainda não pontuou neste mês. Conclua uma sessão para entrar na disputa.
+            @endif
         </p>
     @endif
 </div>

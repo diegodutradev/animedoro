@@ -3,7 +3,7 @@
 namespace App\DTO;
 
 /**
- * Linha do ranking mensal já normalizada a partir da agregação SQL.
+ * Linha de ranking (mensal ou geral) já normalizada a partir da agregação SQL.
  *
  * `focusMinutes` é usado apenas como desempate e como informação de apoio:
  * os pontos oficiais vêm do modo da sessão concluída + episódios reivindicados.

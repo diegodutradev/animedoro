@@ -22,7 +22,7 @@
     <section class="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
         <div>
             <h3 class="font-display text-lg font-semibold">Dados básicos</h3>
-            <p class="text-xs text-paper/40 mt-0.5">O nome aparece no ranking mensal quando você participa.</p>
+            <p class="text-xs text-paper/40 mt-0.5">O nome aparece nos rankings mensal e geral quando você participa.</p>
         </div>
 
         <form wire:submit="updateName" class="space-y-3">
@@ -100,8 +100,8 @@
 
     <section class="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
         <div>
-            <h3 class="font-display text-lg font-semibold">Ranking mensal</h3>
-            <p class="text-xs text-paper/40 mt-0.5">Privacidade da sua participação no ranking global.</p>
+            <h3 class="font-display text-lg font-semibold">Rankings</h3>
+            <p class="text-xs text-paper/40 mt-0.5">Privacidade da sua participação nos rankings mensal e geral.</p>
         </div>
 
         <label class="flex items-start gap-3 cursor-pointer">
@@ -109,7 +109,7 @@
                    wire:change="updateRankingPreference"
                    class="mt-1 rounded bg-black/20 border-white/10">
             <span class="text-sm text-paper/80">
-                Quero aparecer no ranking mensal global
+                Quero aparecer nos rankings mensal e geral
                 <span class="block text-xs text-paper/40 mt-1">
                     Seu nome completo e seus pontos (sessões concluídas + episódios reivindicados) ficam visíveis para todos.
                 </span>

@@ -10,24 +10,25 @@
       }"
       class="text-paper min-h-screen transition-colors duration-700 ease-in-out">
     <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10">
-        <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
-            <div class="text-center sm:text-left">
-                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center justify-center sm:justify-start gap-2">
+        <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 md:flex-row md:justify-between">
+            <div class="text-center md:text-left">
+                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center justify-center md:justify-start gap-2">
                     <span class="text-2xl sm:text-3xl">🍥</span> Animedoro
                 </h1>
                 @auth
                     <p class="text-xs text-paper/40 mt-0.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
                 @endauth
             </div>
-            <nav class="flex flex-wrap justify-center gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:text-sm">
-                <a href="/" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
-                <a href="/animes" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
-                <a href="/dashboard" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
-                <a href="/ranking" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('ranking') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Ranking</a>
-                <a href="/perfil" class="px-3 sm:px-4 py-1.5 rounded-full transition-colors {{ request()->is('perfil') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Perfil</a>
+            <nav class="flex max-w-full flex-wrap justify-center gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:flex-nowrap"
+                 aria-label="Navegação principal">
+                <a href="/" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full transition-colors {{ request()->is('/') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Foco</a>
+                <a href="/animes" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full transition-colors {{ request()->is('animes') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Meus animes</a>
+                <a href="/dashboard" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full transition-colors {{ request()->is('dashboard') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Dashboard</a>
+                <a href="/ranking" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full transition-colors {{ request()->is('ranking') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Ranking</a>
+                <a href="/perfil" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full transition-colors {{ request()->is('perfil') ? 'bg-white/15 text-paper' : 'text-paper/50 hover:text-paper/80' }}">Perfil</a>
                 <form method="POST" action="/logout" class="contents">
                     @csrf
-                    <button type="submit" class="px-3 sm:px-4 py-1.5 rounded-full text-paper/50 hover:text-paper/80 transition-colors">Sair</button>
+                    <button type="submit" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-paper/50 hover:text-paper/80 transition-colors">Sair</button>
                 </form>
             </nav>
         </header>

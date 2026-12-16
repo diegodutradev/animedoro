@@ -45,7 +45,16 @@
                             transition-all duration-200 hover:bg-white/10 hover:-translate-y-0.5">
                     <div class="flex items-center gap-3 min-w-0">
                         @if ($session->anime && $session->anime->image_url)
-                            <img src="{{ $session->anime->image_url }}" class="w-8 h-11 object-cover rounded shrink-0">
+                            <img src="{{ $session->anime->image_url }}" alt="" class="w-8 h-11 object-cover rounded shrink-0">
+                        @else
+                            <div data-thumbnail-placeholder
+                                 aria-hidden="true"
+                                 class="flex w-8 h-11 shrink-0 items-center justify-center rounded border border-white/10 bg-white/5 text-paper/30">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                                    <path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none" />
+                                </svg>
+                            </div>
                         @endif
                         <div class="min-w-0">
                             <p class="font-timer font-semibold">{{ $session->durationInMinutes() }} min focados</p>

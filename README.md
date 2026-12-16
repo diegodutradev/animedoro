@@ -40,11 +40,12 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
   <img src="docs/screenshots/biblioteca.png" alt="Biblioteca de animes com capas, progresso e status" width="48%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard com métricas, taxa de conclusão e histórico de sessões" width="48%">
-  <img src="docs/screenshots/ranking.png" alt="Ranking mensal global com top 7 e destaque para o usuário" width="48%">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard com métricas, taxa de conclusão e histórico de sessões com placeholder para sessões sem capa" width="48%">
+  <img src="docs/screenshots/ranking.png" alt="Ranking mensal com abas Mensal e Geral, top 7 e destaque para o usuário" width="48%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/perfil.png" alt="Perfil com dados básicos, troca de e-mail, senha e privacidade do ranking" width="48%">
+  <img src="docs/screenshots/ranking-geral.png" alt="Ranking geral de todos os tempos com pontuação acumulada e destaque para o usuário" width="48%">
+  <img src="docs/screenshots/perfil.png" alt="Perfil com dados básicos, troca de e-mail, senha e privacidade dos rankings" width="48%">
 </p>
 
 > Capturas reais do app local com dados de demonstração (capas via AniList).
@@ -86,11 +87,11 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 - **4 Temas dinâmicos sem reload:** **Yūgen** (padrão), **Sakura**, **Ronin** e **Aurora** aplicados em tempo real via CSS Custom Properties e persistidos em `localStorage`.
 - **Ambientes contextuais:** A paleta de fundo reage ao estado atual (Repouso, Foco ou Recompensa), com toasts, modais de confirmação e layouts responsivos (cards horizontais no mobile e verticais no desktop).
 - **Dashboard:** Exibe tempo total de foco, episódios assistidos, animes concluídos (removidos não contam) e taxa de conclusão de sessões, além de histórico paginado com duração, data e anime vinculado (o título de um anime removido é preservado no histórico).
-- **Ranking mensal:** Top 50 + posição do usuário, com pontos por sessão concluída (Easy 1, Hard 2) e +1 por episódio reivindicado. O mês segue o fuso de São Paulo, o desempate usa os minutos focados em sessões concluídas e a lista fica em cache por 5 minutos. Participam apenas contas verificadas que não desativaram o ranking no perfil.
+- **Rankings mensal e geral:** a página `/ranking` tem abas **Mensal** e **Geral** (todos os tempos), com top 50 + posição do usuário em cada período. Pontos = sessão concluída (Easy 1, Hard 2) + 1 por episódio reivindicado; canceladas não pontuam. O mensal usa o mês de São Paulo e o desempate usa minutos focados em sessões concluídas; o geral soma todo o histórico e mantém quem não pontuou no mês atual. Participam apenas contas verificadas que não desativaram a privacidade dos rankings; cada período tem cache de 5 minutos e o opt-out invalida os dois na hora.
 - **Multi-tenancy & Verificação:** Isolamento total de dados por usuário e acesso protegido por verificação de e-mail obrigatória (testável localmente via Mailpit).
 - **Conta & recuperação:** Login com "Esqueceu a senha?", envio de link por e-mail e redefinição com token de uso único, throttle e resposta genérica que não revela se o e-mail existe.
 - **Auditoria & observabilidade:** Transições de domínio (foco, recompensa e animes) gravam `audit_logs` de forma best-effort, e cada requisição recebe um `X-Request-Id` também injetado no contexto dos logs.
-- **Perfil & privacidade:** edição de nome, troca de e-mail com senha atual e nova verificação, troca de senha com revogação das outras sessões (`AuthenticateSession` + `logoutOtherDevices`) e opt-out do ranking mensal. Tudo auditado sem gravar e-mail, senha ou hash.
+- **Perfil & privacidade:** edição de nome, troca de e-mail com senha atual e nova verificação, troca de senha com revogação das outras sessões (`AuthenticateSession` + `logoutOtherDevices`) e opt-out dos rankings. Tudo auditado sem gravar e-mail, senha ou hash.
 
 ---
 
@@ -134,7 +135,7 @@ animedoro/
     │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, SkipReward, CheckFocusEligibility
     │   │   ├── Anime/          # Search, SaveAnimeFromSearch, UpdateAnimeStatus, UpdateAnimeEpisode, Remove
     │   │   ├── Profile/        # UpdateProfileName, UpdateProfileEmail, UpdateProfilePassword, UpdateRankingPreference
-    │   │   ├── Leaderboard/    # GetMonthlyLeaderboard (mês de São Paulo + cache de 5 min)
+    │   │   ├── Leaderboard/    # GetMonthlyLeaderboard (mês de São Paulo) e GetAllTimeLeaderboard (geral), ambos com cache de 5 min
     │   │   └── Dashboard/      # GetDashboardMetrics
     │   ├── Domain/             # FocusMode (duração/pontos), AnimeStatusTransitions
     │   ├── Events/             # DomainActivity
@@ -166,14 +167,14 @@ animedoro/
 
 ### Tabelas Principais
 
-- **`users`**: `name`, `email` (único), `email_verified_at`, `password`, `show_in_ranking` (opt-out do ranking mensal, padrão `true`).
+- **`users`**: `name`, `email` (único), `email_verified_at`, `password`, `show_in_ranking` (opt-out dos rankings mensal e geral, padrão `true`).
 - **`animes`**: `user_id` (FK `users`, cascade), `mal_id` (`unique(user_id, mal_id)`), metadados locais (`title`, `title_english`, `image_url`, `synopsis`, `studio`, `release_date`, `score`), `total_episodes` (`null` quando desconhecido), `current_episode`, `previous_episode`, `status` (`plan_to_watch`, `watching`, `completed`, `dropped`), `deleted_at` (soft delete).
 - **`focus_sessions`**: `user_id` (FK `users`, cascade), `started_at`, `ended_at`, `planned_minutes`, `mode` (`easy`, `hard`), `status` (`in_progress`, `completed`, `cancelled`), `paused_at`, `total_paused_seconds`, `anime_id` (`nullOnDelete`), `episode_watched`, `reward_claimed_at`, `reward_skipped_at`.
 - **`audit_logs`**: `user_id` (FK `users`, `nullOnDelete`), `event`, `subject_type`/`subject_id` (morph), `properties` (JSON), `created_at`; índices por usuário/data e por sujeito.
 
 > **Fórmula de Tempo Focado:** $\sum \max(0, (\text{ended\_at} - \text{started\_at}) - \text{total\_paused\_seconds})$ sobre sessões concluídas e canceladas.
 >
-> **Pontuação do ranking (por sessão concluída):** `easy = 1`, `hard = 2`; cada episódio reivindicado soma `+1`. Canceladas não pontuam; sessão concluída com recompensa pulada mantém apenas os pontos do bloco.
+> **Pontuação dos rankings (mensal e geral, por sessão concluída):** `easy = 1`, `hard = 2`; cada episódio reivindicado soma `+1`. Canceladas não pontuam; sessão concluída com recompensa pulada mantém apenas os pontos do bloco.
 
 ### Rotas
 
@@ -190,7 +191,7 @@ animedoro/
 | `GET /` | `auth` + `verified` | Timer de foco |
 | `GET /animes` | `auth` + `verified` | Busca na AniList e biblioteca pessoal |
 | `GET /dashboard` | `auth` + `verified` | Métricas e histórico de sessões |
-| `GET /ranking` | `auth` + `verified` | Ranking mensal (top 50 + posição do usuário) |
+| `GET /ranking` | `auth` + `verified` | Rankings mensal e geral (abas, top 50 + posição do usuário) |
 
 *(O Livewire registra internamente a rota que recebe as ações dos componentes.)*
 
@@ -203,7 +204,7 @@ animedoro/
 - **Migração de API sem impacto no domínio:** O projeto iniciou usando a API REST da Jikan, que sofria com instabilidades (`504 Gateway Timeout` intermitentes). A migração para **AniList GraphQL** exigiu apenas criar `AniListAnimeApiRepository` e alterar um binding no `RepositoryServiceProvider`.
 - **Alpine.js para o tick do relógio:** Evitado `wire:poll` a cada segundo para não gerar uma requisição por segundo; o servidor é acionado apenas nas transições reais (`start`, `pause`, `resume`, `complete`, `cancel`).
 - **Sincronização de estado reativo no Livewire:** Uso de `wire:key` dinâmico e `$wire.$watch` para evitar que o morph do DOM deixe componentes Alpine desatualizados ou sobrescreva valores de inputs vindos do servidor.
-- **Prevenção de memory leaks no frontend:** Todo `setInterval` registrado no Alpine possui hook `$cleanup()`, evitando "timers zumbis" escrevendo no título da aba após trocas de estado.
+- **Prevenção de memory leaks no frontend:** o intervalo de 1s do timer é limpo no hook `destroy()` do objeto Alpine, evitando "timers zumbis" escrevendo no título da aba após trocas de estado e o `TypeError` do antigo `$cleanup` inexistente.
 - **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
 - **Proteção da API externa:** A busca é limitada a 20 requisições por minuto por usuário/IP (`RateLimiter`) e o acesso à AniList usa timeout de 10s, retry com backoff e cache de 10 minutos.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
@@ -212,7 +213,7 @@ animedoro/
 - **Auditoria best-effort:** transições de domínio disparam `DomainActivity`; o listener grava `audit_logs` dentro da mesma requisição, mas uma falha de auditoria é logada e não desfaz a regra de negócio. Sem usuário autenticado (comandos/testes unitários) nada é gravado.
 - **Correlação de logs:** `AssignRequestId` aceita um `X-Request-Id` válido do proxy ou gera um UUID, injeta o valor no contexto de log e devolve o header na resposta; IDs recebidos são limitados a 64 caracteres.
 - **Reset de senha seguro:** pedidos e tentativas têm `RateLimiter`, a resposta é sempre genérica e o token é `#[Locked]` no componente Livewire, impedindo troca pelo cliente.
-- **Ranking cross-user isolado:** o ranking é a única consulta global do app e vive em `LeaderboardRepository`, separado dos repositórios escopados por usuário. A agregação usa `CASE mode` para os pontos (nunca infere pontos de `planned_minutes`), limita o mês pelo `ended_at` no fuso de São Paulo e usa `ROW_NUMBER()` para devolver top 50 + posição. Só nome e pontos são expostos; e-mail e ID interno nunca vão para a view. O opt-out invalida o cache na hora.
+- **Rankings cross-user isolados:** os rankings são a única consulta global do app e vivem em `LeaderboardRepository`, separados dos repositórios escopados por usuário. A mesma query parametrizada atende o mensal (filtro `ended_at` no fuso de São Paulo) e o geral (sem filtro de período); os pontos vêm de `CASE mode` (nunca de `planned_minutes`) e `ROW_NUMBER()` devolve top 50 + posição. Só nome, pontos, posição e minutos de desempate são expostos; e-mail e ID interno nunca vão para a view. Cada período tem cache próprio de 5 minutos e o opt-out invalida os dois na hora.
 - **Variáveis CSS e flash messages:** Cores usam `rgb(var(--animedoro-x))` alteradas via Alpine sem reload, com o tema definido no `@theme inline` do Tailwind 4. Mensagens flash entre redirects são lidas de um elemento `data-*` e disparam o toast em `alpine:initialized`.
 
 ---
@@ -323,7 +324,7 @@ e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **177 testes / 611 asserções**:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **183 testes / 660 asserções**:
 
 ```bash
 docker compose exec app php artisan test
@@ -333,8 +334,8 @@ docker compose exec app php artisan test
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade e dashboard. |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
-| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e ranking mensal (pontos, bordas do mês de São Paulo, opt-out, desempate, top 50 e cache). |
-| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50 e cache). |
+| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; placeholder de capa no histórico do dashboard, navbar em linha única (`LayoutFrontendTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
 
 Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
@@ -361,14 +362,17 @@ O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está
 - [x] **CI/CD:** CI com testes, Pint, `composer audit` e build do frontend em todo push/PR; deploy automático com gate após o CI verde.
 - [x] **Deploy de Produção:** Compose separado, PHP-FPM non-root, TLS/HSTS, assets no build e SMTP configurável.
 - [x] **Deploy em VPS única:** Caddy com TLS automático, Nginx interno, scripts de setup/backup/update e guia em `docs/DEPLOY.md`.
-- [x] **Perfil:** edição de nome/e-mail com reverificação, troca de senha com revogação das outras sessões e preferência de privacidade do ranking.
+- [x] **Perfil:** edição de nome/e-mail com reverificação, troca de senha com revogação das outras sessões e preferência de privacidade dos rankings.
 - [x] **Modos de foco:** Easy (40 min/1 ponto) e Hard (60 min/2 pontos), escolhidos por sessão e persistidos em `focus_sessions.mode`.
 - [x] **Ranking mensal:** top 50 + posição do usuário, pontos por modo da sessão concluída + episódios reivindicados, bordas do mês em São Paulo, desempate por minutos focados, opt-out e cache de 5 min.
+- [x] **Ranking geral:** aba Geral em `/ranking` somando sessões concluídas e episódios de todo o histórico, inclusive usuários sem pontos no mês atual, com desempate por minutos totais, cache próprio de 5 min e invalidação conjunta no opt-out.
+- [x] **Ajustes de UI:** navbar em linha única no desktop (itens `shrink-0 whitespace-nowrap`), placeholder de capa no histórico do dashboard para sessões sem anime e textos de privacidade atualizados para os rankings mensal e geral.
 - [x] **Conta & segurança:** Recuperação de senha com token de uso único, throttle, resposta genérica e testes de regressão.
 - [x] **Auditoria & observabilidade:** `audit_logs` para transições de domínio e `X-Request-Id` no contexto de logs.
 - [x] **Timer resiliente (frontend):** cleanup do intervalo no hook `destroy()` do Alpine, com teste de regressão e sem o magic inexistente `$cleanup`.
-- [x] **Vitrine:** capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking e perfil), preview no README e guia de deploy consolidado.
+- [x] **Dependências:** componentes Symfony atualizados de 7.4.26 para 7.4.27 em 16/12/2026 após novos advisories, mantendo `composer audit` limpo.
+- [x] **Vitrine:** capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking mensal, ranking geral e perfil), recapturadas em 16/12/2026 com navbar em linha única, abas do ranking e placeholder no histórico, além do preview no README e do guia de deploy consolidado.
 - [ ] **Publicação em produção:** Contratar Hostinger KVM 1 + domínio, preencher `.env.prod`, ativar `DEPLOY_ENABLED=true` e validar o deploy automático na VPS.
 - [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.
-- [ ] **Cobertura Frontend:** Adicionar testes Livewire para `AnimeLibrary` e `Dashboard`.
+- [ ] **Cobertura Frontend:** Ampliar os testes Livewire de `AnimeLibrary` e `Dashboard` além das regressões atuais.
 - [x] **Limpeza:** Código legado da Jikan removido; a busca usa apenas AniList.

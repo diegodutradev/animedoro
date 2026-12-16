@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Leaderboard;
 use App\Models\FocusSession;
 use App\Models\User;
+use App\UseCases\Leaderboard\GetAllTimeLeaderboardUseCase;
 use App\UseCases\Leaderboard\GetMonthlyLeaderboardUseCase;
 use App\UseCases\Profile\UpdateRankingPreferenceUseCase;
 use Carbon\Carbon;
@@ -87,6 +88,70 @@ class LeaderboardTest extends TestCase
         $this->assertSame('Com episódio', $result['top'][0]->name);
         $this->assertSame(3, $result['top'][0]->points);
         $this->assertNull($result['me']);
+    }
+
+    public function test_all_time_ranking_accumulates_previous_months_and_breaks_ties_by_total_focus_minutes(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $bruno = User::factory()->create(['name' => 'Bruno']);
+        $carla = User::factory()->create(['name' => 'Carla']);
+
+        // Ana: novembro (2 pts) + dezembro (1 pt) => 3 pts no geral, 1 pt no mês.
+        $this->completedSession($ana, 'hard', Carbon::parse('2026-11-10 12:00:00', 'UTC'));
+        $this->completedSession($ana, 'easy');
+        // Bruno: só dezembro (2 pts, 60 min).
+        $this->completedSession($bruno, 'hard');
+        // Carla: só novembro, mas 2 fáceis => 2 pts e 80 min (desempata com Bruno).
+        $this->completedSession($carla, 'easy', Carbon::parse('2026-11-12 12:00:00', 'UTC'));
+        $this->completedSession($carla, 'easy', Carbon::parse('2026-11-13 12:00:00', 'UTC'));
+
+        $monthly = app(GetMonthlyLeaderboardUseCase::class)->execute($ana->id);
+        $allTime = app(GetAllTimeLeaderboardUseCase::class)->execute($ana->id);
+
+        $this->assertCount(2, $monthly['top']);
+        $this->assertSame('Bruno', $monthly['top'][0]->name);
+        $this->assertSame(2, $monthly['top'][0]->points);
+        $this->assertSame('Ana', $monthly['top'][1]->name);
+        $this->assertSame(1, $monthly['top'][1]->points);
+
+        $this->assertCount(3, $allTime['top']);
+        $this->assertSame('Ana', $allTime['top'][0]->name);
+        $this->assertSame(3, $allTime['top'][0]->points);
+        $this->assertSame(100, $allTime['top'][0]->focusMinutes);
+        $this->assertSame('Carla', $allTime['top'][1]->name);
+        $this->assertSame(2, $allTime['top'][1]->points);
+        $this->assertSame(80, $allTime['top'][1]->focusMinutes);
+        $this->assertSame('Bruno', $allTime['top'][2]->name);
+        $this->assertSame(2, $allTime['top'][2]->points);
+        $this->assertSame(60, $allTime['top'][2]->focusMinutes);
+        $this->assertSame(1, $allTime['me']->position);
+    }
+
+    public function test_all_time_ranking_respects_privacy_and_ignores_cancelled_sessions(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $visible = User::factory()->create(['name' => 'Visível']);
+        $unverified = User::factory()->unverified()->create(['name' => 'Não verificado']);
+        $optedOut = User::factory()->hiddenFromRanking()->create(['name' => 'Oculto']);
+        $cancelled = User::factory()->create(['name' => 'Cancelado']);
+
+        $this->completedSession($visible, 'hard', Carbon::parse('2026-11-15 12:00:00', 'UTC'));
+        $this->completedSession($unverified, 'hard', Carbon::parse('2026-11-15 12:00:00', 'UTC'));
+        $this->completedSession($optedOut, 'hard', Carbon::parse('2026-11-15 12:00:00', 'UTC'));
+        $this->completedSession($cancelled, 'hard', Carbon::parse('2026-11-15 12:00:00', 'UTC'), [
+            'status' => FocusSession::STATUS_CANCELLED,
+        ]);
+
+        $result = app(GetAllTimeLeaderboardUseCase::class)->execute($visible->id);
+
+        $this->assertCount(1, $result['top']);
+        $this->assertSame('Visível', $result['top'][0]->name);
+        $this->assertNull($result['top']->firstWhere('userId', $unverified->id));
+        $this->assertNull($result['top']->firstWhere('userId', $optedOut->id));
+        $this->assertNull($result['top']->firstWhere('userId', $cancelled->id));
     }
 
     public function test_sessions_outside_the_sao_paulo_month_do_not_count(): void
@@ -205,6 +270,57 @@ class LeaderboardTest extends TestCase
             ->assertSee('Zeta Fora do Top')
             ->assertSee('51º')
             ->assertSee('Sua posição');
+
+        $allTime = app(GetAllTimeLeaderboardUseCase::class)->execute($outside->id);
+
+        $this->assertCount(50, $allTime['top']);
+        $this->assertNull($allTime['top']->firstWhere('userId', $outside->id));
+        $this->assertSame(51, $allTime['me']->position);
+    }
+
+    public function test_the_all_time_ranking_is_cached_for_five_minutes(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $user = User::factory()->create();
+        $this->completedSession($user, 'hard', Carbon::parse('2026-11-15 12:00:00', 'UTC'));
+
+        $useCase = app(GetAllTimeLeaderboardUseCase::class);
+
+        $this->assertSame(2, $useCase->execute($user->id)['me']->points);
+
+        // Pontuação nova não aparece enquanto o cache de 5 minutos está válido.
+        $this->completedSession($user, 'easy');
+        $this->assertSame(2, $useCase->execute($user->id)['me']->points);
+
+        $this->travel(6)->minutes();
+
+        $this->assertSame(3, $useCase->execute($user->id)['me']->points);
+    }
+
+    public function test_users_can_switch_between_monthly_and_all_time_rankings(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $user = User::factory()->create(['name' => 'Ana']);
+        $this->completedSession($user, 'hard', Carbon::parse('2026-11-10 12:00:00', 'UTC'));
+
+        $this->actingAs($user);
+
+        Livewire::test(Leaderboard::class)
+            ->assertSet('period', Leaderboard::PERIOD_MONTHLY)
+            ->assertSee('Ranking mensal')
+            ->assertSee('Ainda não há pontuação neste mês')
+            ->call('setPeriod', Leaderboard::PERIOD_ALL_TIME)
+            ->assertSet('period', Leaderboard::PERIOD_ALL_TIME)
+            ->assertSee('Ranking geral')
+            ->assertSee('Todos os tempos')
+            ->assertSee('Ana')
+            ->assertSee('2')
+            ->call('setPeriod', 'periodo-invalido')
+            ->assertSet('period', Leaderboard::PERIOD_ALL_TIME)
+            ->call('setPeriod', Leaderboard::PERIOD_MONTHLY)
+            ->assertSee('Ranking mensal');
     }
 
     public function test_the_ranking_is_cached_for_five_minutes(): void
@@ -238,19 +354,25 @@ class LeaderboardTest extends TestCase
         $this->completedSession($other, 'hard');
 
         $useCase = app(GetMonthlyLeaderboardUseCase::class);
+        $allTimeUseCase = app(GetAllTimeLeaderboardUseCase::class);
 
         $this->assertNotNull($useCase->execute($user->id)['me']);
+        $this->assertNotNull($allTimeUseCase->execute($user->id)['me']);
 
         $this->actingAs($user);
         app(UpdateRankingPreferenceUseCase::class)->execute(false);
 
         $result = $useCase->execute($user->id);
+        $allTimeResult = $allTimeUseCase->execute($user->id);
         $this->assertNull($result['me']);
         $this->assertNull($result['top']->firstWhere('userId', $user->id));
+        $this->assertNull($allTimeResult['me']);
+        $this->assertNull($allTimeResult['top']->firstWhere('userId', $user->id));
 
         app(UpdateRankingPreferenceUseCase::class)->execute(true);
 
         $this->assertNotNull($useCase->execute($user->id)['me']);
+        $this->assertNotNull($allTimeUseCase->execute($user->id)['me']);
     }
 
     public function test_an_opted_out_user_sees_the_callout_instead_of_their_position(): void
