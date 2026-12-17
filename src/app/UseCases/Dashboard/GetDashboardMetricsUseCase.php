@@ -25,6 +25,8 @@ class GetDashboardMetricsUseCase
             'recentSessions' => $this->focusSessions->paginate(),
             'completionRate' => $totalSessions > 0 ? (int) round(($completed / $totalSessions) * 100) : 0,
             'totalSessions' => $totalSessions,
+            'completedSessions' => $completed,
+            'cancelledSessions' => $cancelled,
         ];
     }
 }

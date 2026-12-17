@@ -2,7 +2,7 @@
 
 > Guia operacional para agentes de IA e pessoas desenvolvedoras.
 > Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
-> Última atualização: 16/12/2026.
+> Última atualização: 17/12/2026.
 
 ---
 
@@ -57,8 +57,8 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 139 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
-- A suíte atual tem 191 testes / 780 asserções; inclui `TimerFrontendTest` (cleanup do timer no Alpine e ticker global do título), `TimerTitleTest` (título nas 5 páginas autenticadas, pausa e isolamento), `DashboardTest` (placeholder de capa), `LayoutFrontendTest` (navbar em linha única) e regressão de cache `database` sem objetos no `LeaderboardTest`.
+- O baseline do Pint está normalizado (`pint --test` passa em 144 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- A suíte atual tem 206 testes / 877 asserções; inclui `TimerFrontendTest` (cleanup do timer no Alpine e ticker global do título), `TimerTitleTest` (título nas 5 páginas autenticadas, pausa e isolamento), `DashboardTest` (placeholder de capa), `DashboardRankingTest` (ranking no dashboard, líder, fora do top 50, opt-out, cache `database` e privacidade), `RankingMomentumTest` (gaps/pódio), `LayoutFrontendTest` (navbar em linha única) e regressão de cache `database` sem objetos no `LeaderboardTest`.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -179,6 +179,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Desempate: minutos focados **somente de sessões concluídas** (no mês ou no histórico, conforme o período); nome e id garantem ordem determinística.
 - Saída: top 50 + posição do usuário; nome completo é o único dado pessoal exposto. Nunca exponha e-mail nem id interno na view.
 - Cache de 5 minutos para lista e posição individual em cada período (`LeaderboardCache`), sempre com arrays escalares hidratados em `LeaderboardEntry`; o Laravel 13 usa `cache.serializable_classes = false`. O opt-out deve invalidar os dois na hora (`LeaderboardCache::forgetForUser`).
+- **Dashboard:** o resumo de ranking (`GetDashboardRankingUseCase` + `RankingMomentum`) reutiliza os dois UseCases de ranking com o mesmo cache/privacidade e só lê os `LeaderboardEntry` (lista já ordenada por posição). Exibe posição, pontos, minutos e progresso até o próximo alvo: para o líder, o vice (vantagem em pontos ou minutos); para quem está ranqueado, o imediatamente acima; para fora do top 50, o 50º colocado. Gap de pontos = diferença de pontos; empatado em pontos, faltam `focusMinutes do alvo - minhas + 1` minutos focados. Opt-out mascara posição/alvo com aviso e link para `/perfil`; sem pontos mostra estado vazio com CTA. Pódio = top 3 do mês; só nome, posição, pontos e minutos são exibidos (nunca e-mail/id).
 
 ### 4.6 Isolamento entre usuários
 
@@ -228,7 +229,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 ### 5.5 Dependências e infra
 
-- Laravel/Livewire/Pint foram atualizados em 13/12/2026; em 16/12/2026 os componentes Symfony do lockfile foram atualizados de 7.4.26 para 7.4.27 para zerar novos advisories. `composer audit` está limpo; rode-o no CI para manter isso.
+- Laravel/Livewire/Pint foram atualizados em 13/12/2026; em 16/12/2026 os componentes Symfony do lockfile foram atualizados de 7.4.26 para 7.4.27 e, em 17/12/2026, `guzzlehttp/guzzle` subiu de 8.7.0 para 8.8.1 (com `guzzlehttp/psr7` 3.7.0) para corrigir o advisory `GHSA-jxpx-53gf-mvvw`. `composer audit` está limpo; rode-o no CI para manter isso.
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
 - Para uma VPS única (Hostinger ou Oracle), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY.md`.
 - CI roda em `.github/workflows/ci.yml`; o deploy em `deploy.yml` só executa após CI verde na `main` e com `DEPLOY_ENABLED=true`. Detalhes em `docs/CI-CD.md`.
@@ -249,7 +250,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **H1 — Bypass da recompensa.** Corrigido em 13/12/2026: `RegisterEpisodeWatchedUseCase` valida estado/claim/ownership, roda em transação, usa `findForUpdate` no anime e `claimReward` com update condicional; `Timer::registerEpisode` exige `awaiting_reward` e escopa o anime ao usuário. Testes: in_progress, cancelled, já reivindicada, outro usuário, episódio > total, anime completed e corrida perdida.
 - [x] **H2 — Ciclo de vida sem guardas.** Corrigido em 13/12/2026: transições intencionais no repositório (`markPaused`/`markResumed`/`markCancelled`/`markCompleted`) com update condicional e checagem de linhas afetadas; `ended_at` imutável e completo grava o deadline. Testes: cancelar completed, pause duplo, resume cancelled, segundo cancel e sessão inexistente.
 - [x] **H3 — Sem rate limiting no login/registro.** Corrigido em 13/12/2026: `RateLimiter` com 5 tentativas/minuto (login por e-mail+IP, registro por IP), lockout e mensagens genéricas. Testes de bloqueio em ambos os fluxos.
-- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde. Em 16/12/2026, novos advisories em componentes Symfony 7.4.26 exigiram atualização para 7.4.27 no lockfile, mantendo o audit limpo.
+- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde. Em 16/12/2026, novos advisories em componentes Symfony 7.4.26 exigiram atualização para 7.4.27 no lockfile, mantendo o audit limpo. Em 17/12/2026, o advisory `PKSA-m2sm-vwsc-j9wy` (`GHSA-jxpx-53gf-mvvw`) em `guzzlehttp/guzzle` 8.7.0 exigiu upgrade para 8.8.1 (e `guzzlehttp/psr7` 3.7.0), novamente com audit limpo e suíte verde.
 - [x] **H5 — `verified` não persiste no Livewire.** Corrigido em 13/12/2026: `EnsureEmailIsVerified` registrado em `AppServiceProvider::boot()` via `Livewire::addPersistentMiddleware(...)`. Teste `POST /livewire/update` com snapshot válido e usuário não verificado retorna 403 sem criar sessão.
 
 ### P1 — Curto prazo
@@ -287,6 +288,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **Ranking geral.** Concluído em 16/12/2026: aba Geral em `/ranking` ao lado do Mensal, `GetAllTimeLeaderboardUseCase`, métodos `topAllTime`/`forUserAllTime` no repositório com a mesma query parametrizada, chaves de cache próprias de 5 min e invalidação conjunta no opt-out. Textos do perfil passaram a falar em rankings mensal e geral. Testes: acumulação histórica + desempate, privacidade/canceladas, cache de 5 min, alternância de abas/período inválido, top 50 e opt-out nos dois períodos.
 - [x] **Navbar e placeholder do dashboard.** Concluído em 16/12/2026: header em linha no desktop (`md:flex-row`), nav com `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap`; histórico do dashboard ganhou placeholder `data-thumbnail-placeholder` do mesmo tamanho da capa para sessões sem anime/capa. Testes: `LayoutFrontendTest` e `DashboardTest`. Capturas em `docs/screenshots/` recapturadas em 16/12/2026, incluindo `ranking-geral.png`.
 - [x] **Título global do timer e cache dos rankings.** Concluído em 16/12/2026: view composer de `components.layout` compartilha a sessão ativa via `data-focus-*` (inclusive `paused_at`) e o `app.js` mantém o ticker global do título em todas as páginas autenticadas; `Timer` sincroniza o estado via `animedoroTitle.sync`. O cache dos rankings passou a guardar apenas arrays escalares (`LeaderboardEntry::toCacheArray/fromCacheArray`) com chaves `leaderboard:v2:`, corrigindo o 500 em cache hit no store `database` causado por `serializable_classes=false`. Testes: `TimerTitleTest` (5 páginas, pausa, sessões encerradas, isolamento e guest), `TimerFrontendTest` e `LeaderboardTest` com store `database` para top e posição individual.
+- [x] **Dashboard gamificado.** Concluído em 16/12/2026: `GetDashboardRankingUseCase` + `RankingMomentum`/`RankingProgress` derivam posição, alvo, gaps de pontos/minutos, percentual e pódio do mês a partir dos rankings em cache; `GetDashboardMetricsUseCase` também devolve `completedSessions`/`cancelledSessions`; view reformulada com cards mensal/geral, pódio, aviso de opt-out, estados vazios, CTA "Focar agora" e histórico preservado (placeholder `w-8 h-11`). Testes: `RankingMomentumTest` (9 cenários), `DashboardRankingTest` (mensal+geral, líder, novo usuário, opt-out, fora do top 50, cache `database` sem objetos e privacidade) e métricas atualizadas; captura `docs/screenshots/dashboard.png` recapturada.
 
 ---
 
@@ -348,6 +350,7 @@ Antes de considerar uma tarefa concluída:
 - **Cleanup do timer no Alpine:** o Alpine não possui o magic `$cleanup`; o intervalo de 1s é limpo no método `destroy()` do objeto `Alpine.data('animedoroTimer', ...)`. Não troque por `$cleanup` nem remova o `destroy()`, senão o console recebe `TypeError` e intervals ficam vivos após o morph do Livewire. `TimerFrontendTest` guarda essa regressão.
 - **Título global do timer:** o layout autenticado recebe `$activeFocusSession` pelo view composer de `components.layout` em `AppServiceProvider` e renderiza `data-focus-*` no `<body>`; `resources/js/app.js` lê esses dados em `titleTicker.initFromLayout()` e o componente `Timer` sincroniza mudanças com `window.animedoroTitle.sync(...)`. Não volte a escrever `document.title` direto no componente, não consulte Eloquent na view e não duplique intervalos: `TimerTitleTest` cobre as 5 páginas autenticadas e o isolamento entre usuários.
 - **Cache com objetos (Laravel 13):** `config/cache.php` usa `serializable_classes = false`, então `Cache::remember` com `Collection`/DTO devolve `__PHP_Incomplete_Class` no cache hit e derruba `/ranking` com 500. Cacheie apenas arrays escalares e reidrate os DTOs (`LeaderboardEntry::toCacheArray/fromCacheArray`); ao mudar o formato, versione a chave (`LeaderboardCache::KEY_PREFIX`). A suíte padrão usa `CACHE_STORE=array`, que não pega esse erro; o teste de regressão troca para o store `database`.
+- **Resumo de ranking do dashboard:** posição/alvo/progresso vêm de `RankingMomentum` sobre os `LeaderboardEntry` já ordenados (1º ao 50º) devolvidos por `GetMonthlyLeaderboardUseCase`/`GetAllTimeLeaderboardUseCase`; não faça nova query cross-user no Livewire nem ordene a lista na view. Fora do top 50 o alvo é o último colocado do top 50; o líder compara com o vice; gap de pontos e gap de minutos têm significados diferentes (quanto falta para alcançar vs. vantagem sobre o perseguidor). Opt-out (`show_in_ranking = false`) precisa mascarar `me`/alvo mesmo se vier posição, e a view nunca deve renderizar `userId`/e-mail. `DashboardRankingTest` cobre.
 - **Capturas da vitrine:** as imagens em `docs/screenshots/` são reais do app local (dados de demonstração); ao mudar a UI, recapture e mantenha os caminhos referenciados no README.
 - **Navbar e histórico do dashboard:** o menu usa `md:flex-row`, `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap` para não quebrar em duas linhas no desktop; `LayoutFrontendTest` guarda isso. Sessões sem anime/capa no histórico usam o placeholder `data-thumbnail-placeholder` com `w-8 h-11` (mesmo tamanho da capa) e `aria-hidden="true"`; `DashboardTest` cobre.
 
