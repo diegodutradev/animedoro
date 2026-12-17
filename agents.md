@@ -2,7 +2,7 @@
 
 > Guia operacional para agentes de IA e pessoas desenvolvedoras.
 > Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
-> Última atualização: 16/12/2026.
+> Última atualização: 17/12/2026.
 
 ---
 
@@ -229,7 +229,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 
 ### 5.5 Dependências e infra
 
-- Laravel/Livewire/Pint foram atualizados em 13/12/2026; em 16/12/2026 os componentes Symfony do lockfile foram atualizados de 7.4.26 para 7.4.27 para zerar novos advisories. `composer audit` está limpo; rode-o no CI para manter isso.
+- Laravel/Livewire/Pint foram atualizados em 13/12/2026; em 16/12/2026 os componentes Symfony do lockfile foram atualizados de 7.4.26 para 7.4.27 e, em 17/12/2026, `guzzlehttp/guzzle` subiu de 8.7.0 para 8.8.1 (com `guzzlehttp/psr7` 3.7.0) para corrigir o advisory `GHSA-jxpx-53gf-mvvw`. `composer audit` está limpo; rode-o no CI para manter isso.
 - `docker-compose.yml` é **local only**: `APP_DEBUG=true`, credenciais fracas e portas expostas. Produção usa `docker-compose.prod.yml` com `.env.prod`, non-root e TLS; não reutilize o compose de dev.
 - Para uma VPS única (Hostinger ou Oracle), use `docker-compose.vps.yml`: Caddy faz TLS automático, o Nginx fica interno e app/MySQL não publicam portas. O guia está em `docs/DEPLOY.md`.
 - CI roda em `.github/workflows/ci.yml`; o deploy em `deploy.yml` só executa após CI verde na `main` e com `DEPLOY_ENABLED=true`. Detalhes em `docs/CI-CD.md`.
@@ -250,7 +250,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **H1 — Bypass da recompensa.** Corrigido em 13/12/2026: `RegisterEpisodeWatchedUseCase` valida estado/claim/ownership, roda em transação, usa `findForUpdate` no anime e `claimReward` com update condicional; `Timer::registerEpisode` exige `awaiting_reward` e escopa o anime ao usuário. Testes: in_progress, cancelled, já reivindicada, outro usuário, episódio > total, anime completed e corrida perdida.
 - [x] **H2 — Ciclo de vida sem guardas.** Corrigido em 13/12/2026: transições intencionais no repositório (`markPaused`/`markResumed`/`markCancelled`/`markCompleted`) com update condicional e checagem de linhas afetadas; `ended_at` imutável e completo grava o deadline. Testes: cancelar completed, pause duplo, resume cancelled, segundo cancel e sessão inexistente.
 - [x] **H3 — Sem rate limiting no login/registro.** Corrigido em 13/12/2026: `RateLimiter` com 5 tentativas/minuto (login por e-mail+IP, registro por IP), lockout e mensagens genéricas. Testes de bloqueio em ambos os fluxos.
-- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde. Em 16/12/2026, novos advisories em componentes Symfony 7.4.26 exigiram atualização para 7.4.27 no lockfile, mantendo o audit limpo.
+- [x] **H4 — Dependências vulneráveis.** Corrigido em 13/12/2026: `laravel/framework` v13.46.0, `livewire/livewire` v3.8.14 e `laravel/pint` v1.32.3; `composer audit` sem advisories e suíte verde. Em 16/12/2026, novos advisories em componentes Symfony 7.4.26 exigiram atualização para 7.4.27 no lockfile, mantendo o audit limpo. Em 17/12/2026, o advisory `PKSA-m2sm-vwsc-j9wy` (`GHSA-jxpx-53gf-mvvw`) em `guzzlehttp/guzzle` 8.7.0 exigiu upgrade para 8.8.1 (e `guzzlehttp/psr7` 3.7.0), novamente com audit limpo e suíte verde.
 - [x] **H5 — `verified` não persiste no Livewire.** Corrigido em 13/12/2026: `EnsureEmailIsVerified` registrado em `AppServiceProvider::boot()` via `Livewire::addPersistentMiddleware(...)`. Teste `POST /livewire/update` com snapshot válido e usuário não verificado retorna 403 sem criar sessão.
 
 ### P1 — Curto prazo
