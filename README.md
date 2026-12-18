@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🍥 Animedoro
+<img src="src/public/images/tomate-mistico-256.png" alt="Tomate Místico, mascote do Animedoro" width="112">
+
+# Animedoro
 
 **Produtividade gamificada com arquitetura em camadas: foque por 40 ou 60 minutos e desbloqueie o próximo episódio do seu anime.**
 
@@ -32,6 +34,9 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 ## 📸 Preview
 
 <p align="center">
+  <img src="docs/screenshots/login.png" alt="Landing pública do Animedoro com proposta, prévia do timer e chamada para entrar" width="96%">
+</p>
+<p align="center">
   <img src="docs/screenshots/timer.png" alt="Timer de foco com seletor de modo Easy e Hard" width="48%">
   <img src="docs/screenshots/timer-focus.png" alt="Sessão de foco em andamento com anel de progresso" width="48%">
 </p>
@@ -58,7 +63,7 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 | Camada | Tecnologias |
 | :--- | :--- |
 | **Backend** | PHP 8.3, Laravel 13 |
-| **Frontend** | Livewire 3, Alpine.js, Tailwind CSS 4 (Vite), fontes self-hosted |
+| **Frontend** | Livewire 3, Alpine.js, Tailwind CSS 4 (Vite), fontes self-hosted (Bricolage Grotesque no wordmark) |
 | **Banco de Dados** | MySQL 8.4 |
 | **API Externa** | [AniList GraphQL API](https://docs.anilist.co) |
 | **Infraestrutura** | Docker Compose (PHP-FPM, Nginx, MySQL, Mailpit) e VPS única com Caddy/TLS em produção |
@@ -84,6 +89,8 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 - **Soft Delete inteligente:** Remover um anime preserva o histórico e as métricas no Dashboard e restaura o progresso exato caso seja readicionado.
 
 ### 🎨 Experiência Visual, Dashboard & Segurança
+- **Identidade visual:** logo **Tomate Místico** em PNG (128, 256, 32 e Apple Touch 180) no cabeçalho autenticado, nas telas de convidados e na landing, wordmark em **Bricolage Grotesque 800** baixada no build via Bunny e servida localmente (`font-brand`) e favicon multi-resolução (ICO 16/32/48/64). Todos os assets são versionados em `src/public/` e não há CDN em runtime.
+- **Landing pública em `/login`:** página editorial com proposta do produto, prévia visual do timer, galeria de capas populares da AniList carregada de forma lazy (`LoginShowcase`), seção "Como funciona" e formulário de login ancorado em `#entrar`. As capas ficam em cache (12h para sucesso e 5 min para falha), não bloqueiam o primeiro render e a página não chama a API externa no acesso inicial. Também inclui `prefers-reduced-motion` para pausar as animações.
 - **4 Temas dinâmicos sem reload:** **Yūgen** (padrão), **Sakura**, **Ronin** e **Aurora** aplicados em tempo real via CSS Custom Properties e persistidos em `localStorage`.
 - **Ambientes contextuais:** A paleta de fundo reage ao estado atual (Repouso, Foco ou Recompensa), com toasts, modais de confirmação e layouts responsivos (cards horizontais no mobile e verticais no desktop).
 - **Dashboard:** transforma o progresso em gamificação: mostra a **posição do usuário nos rankings mensal e geral**, pontos e minutos focados, barra de progresso e frase motivacional (quanto falta em pontos/minutos para alcançar a posição acima, para entrar no top 50 ou a vantagem de quem lidera), pódio das três primeiras colocações do mês e CTAs de foco/ranking. Também exibe tempo total de foco, episódios assistidos, animes concluídos (removidos não contam), taxa de conclusão (concluídas × canceladas) e histórico paginado com duração, data e anime vinculado (o título de um anime removido é preservado no histórico). Quem desativou os rankings vê o aviso de opt-out sem posição nem pódio, e contas novas veem estados vazios com convite para iniciar o primeiro bloco.
@@ -129,7 +136,7 @@ animedoro/
 │   └── nginx/default.conf
 └── src/
     ├── app/
-    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Leaderboard, Profile, Login, Register, ForgotPassword, ResetPassword
+    │   ├── Livewire/           # Timer, AnimeSearch, AnimeLibrary, Dashboard, Leaderboard, Profile, Login, LoginShowcase, Register, ForgotPassword, ResetPassword
     │   ├── UseCases/
     │   │   ├── Concerns/       # DispatchesDomainActivity (auditoria), ResolvesAuthenticatedUser
     │   │   ├── FocusSession/   # Start, Pause, Resume, Cancel, Complete, RegisterEpisodeWatched, SkipReward, CheckFocusEligibility
@@ -144,7 +151,7 @@ animedoro/
     │   │   ├── Contracts/      # AnimeRepositoryInterface, FocusSessionRepositoryInterface, AnimeApiRepositoryInterface, UserRepositoryInterface, LeaderboardRepositoryInterface
     │   │   ├── Eloquent/       # EloquentAnimeRepository, EloquentFocusSessionRepository, EloquentUserRepository, EloquentLeaderboardRepository
     │   │   └── AniList/        # AniListAnimeApiRepository (provedor ativo)
-    │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, timeout/retry e tratamento de erro)
+    │   ├── Services/           # AniListApiService (HTTP/GraphQL, cache, timeout/retry, erro e capas da vitrine)
     │   ├── Support/            # LeaderboardCache (chaves e TTL do ranking)
     │   ├── Models/             # Anime, FocusSession, User, AuditLog
     │   └── Providers/          # AppServiceProvider, RepositoryServiceProvider
@@ -180,7 +187,8 @@ animedoro/
 
 | Rota | Acesso / Middleware | Descrição |
 | :--- | :--- | :--- |
-| `GET /login`, `/register` | Visitante (`guest`) | Telas de entrada |
+| `GET /login` | Visitante (`guest`) | Landing pública com proposta, prévia do timer, galeria lazy e formulário de login |
+| `GET /register` | Visitante (`guest`) | Cadastro de conta |
 | `GET /forgot-password` | Visitante (`guest`) | Solicitação de link de redefinição |
 | `GET /reset-password/{token}` | Visitante (`guest`) | Formulário de nova senha (token de uso único) |
 | `POST /logout` | Autenticado | Encerra a sessão |
@@ -205,7 +213,8 @@ animedoro/
 - **Alpine.js para o tick do relógio:** Evitado `wire:poll` a cada segundo para não gerar uma requisição por segundo; o servidor é acionado apenas nas transições reais (`start`, `pause`, `resume`, `complete`, `cancel`).
 - **Sincronização de estado reativo no Livewire:** Uso de `wire:key` dinâmico e `$wire.$watch` para evitar que o morph do DOM deixe componentes Alpine desatualizados ou sobrescreva valores de inputs vindos do servidor.
 - **Prevenção de memory leaks no frontend:** o intervalo de 1s do timer é limpo no hook `destroy()` do objeto Alpine; o script global do título (`animedoroTitle`) centraliza o ticker fora do componente e o timer apenas sincroniza o estado via `window.animedoroTitle.sync(...)`. Isso evita "timers zumbis" escrevendo no título após trocas de estado e o `TypeError` do antigo `$cleanup` inexistente.
-- **Resiliência de rede:** Falhas na API externa nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio.
+- **Resiliência de rede:** falhas na busca nunca são cacheadas e nunca estouram exceções para o usuário; o serviço registra log e retorna resultado vazio. Na vitrine da landing, falhas são cacheadas por 5 minutos para evitar chamadas lentas a cada visita, enquanto o sucesso fica em cache por 12 horas.
+- **Landing pública desacoplada:** `/login` renderiza a landing em Blade e carrega a galeria de capas com `<livewire:login-showcase lazy />`; o componente `LoginShowcase` recebe `$covers` com `#[Locked]`, consulta `AniListApiService::showcaseCovers()` (pool de 30 capas, corte para 14 e shuffle) e escapa títulos no Blade. O primeiro GET não chama a AniList e a página continua funcional se a API falhar. O visual usa `landing-backdrop`, marquee e skeleton definidos em `resources/css/app.css`, com animações desligadas em `prefers-reduced-motion` e sem estilos inline fora do nonce da CSP.
 - **Proteção da API externa:** A busca é limitada a 20 requisições por minuto por usuário/IP (`RateLimiter`) e o acesso à AniList usa timeout de 10s, retry com backoff e cache de 10 minutos.
 - **Isolamento e soft delete:** `mal_id` é único por usuário (`unique(user_id, mal_id)`) e animes usam soft delete para não apagar histórico nem métricas, restaurando o progresso ao readicionar.
 - **Semântica de métricas e soft delete:** tempo focado usa o intervalo real menos pausas (sessões canceladas contam o tempo decorrido); episódios assistidos contam recompensas reivindicadas mesmo que o anime seja removido depois; animes removidos não contam como concluídos nem aparecem em sugestões, mas o histórico usa `withTrashed()` para preservar o título.
@@ -326,7 +335,7 @@ e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **206 testes / 877 asserções**:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **216 testes / 944 asserções**:
 
 ```bash
 docker compose exec app php artisan test
@@ -335,9 +344,9 @@ docker compose exec app php artisan test
 | Camada | Ferramentas | Escopo Coberto |
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade, dashboard e resumo de ranking (`RankingMomentum`: posição, alvo, gaps de pontos/minutos, líder, fora do top 50, opt-out e pódio). |
-| **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet. |
+| **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet, além de cache de sucesso (12h) e de falha (5 min) das capas da vitrine. |
 | **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (e-mail/senha/ranking) e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50 e cache em store `database` sem objetos). |
-| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; dashboard com rankings mensal/geral, líder, fora do top 50, opt-out, estados vazios, cache `database` e privacidade (`DashboardRankingTest`), placeholder de capa no histórico (`DashboardTest`), navbar em linha única (`LayoutFrontendTest`), título global do timer nas 5 páginas autenticadas com estado pausado/isolamento (`TimerTitleTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
+| **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; landing pública e lazy loading sem chamar AniList no primeiro GET (`LoginLandingTest`, `LoginShowcaseTest`), galeria de capas com escape de títulos, dashboard com rankings mensal/geral, líder, fora do top 50, opt-out, estados vazios, cache `database` e privacidade (`DashboardRankingTest`), placeholder de capa no histórico (`DashboardTest`), navbar em linha única e logo/favicon/fonte da marca (`LayoutFrontendTest`), título global do timer nas 5 páginas autenticadas com estado pausado/isolamento (`TimerTitleTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
 
 Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
 
@@ -376,7 +385,8 @@ O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está
 - [x] **Cache dos rankings:** corrigido o erro 500 em cache hit causado pelo hardening `serializable_classes=false` do Laravel 13; o cache guarda apenas arrays escalares, reidrata `LeaderboardEntry` na leitura e usa chaves versionadas `leaderboard:v2:`.
 - [x] **Dependências:** componentes Symfony atualizados de 7.4.26 para 7.4.27 em 16/12/2026 e `guzzlehttp/guzzle` de 8.7.0 para 8.8.1 em 17/12/2026 (advisory `GHSA-jxpx-53gf-mvvw`), mantendo `composer audit` limpo.
 - [x] **Dashboard gamificado:** posição e progresso nos rankings mensal e geral, pódio do mês, estados vazios/opt-out/fora do top 50 e CTA de foco, com `GetDashboardRankingUseCase` + `RankingMomentum` reutilizando o cache dos rankings e métricas de conclusão/canceladas no ritmo.
-- [x] **Vitrine:** capturas reais em `docs/screenshots/` (timer, foco, recompensa, biblioteca, dashboard, ranking mensal, ranking geral e perfil), recapturadas em 16/12/2026 com navbar em linha única, abas do ranking, placeholder no histórico e dashboard com rankings, além do preview no README e do guia de deploy consolidado.
+- [x] **Identidade visual e landing:** logo Tomate Místico em PNG (128/256/32/180) no cabeçalho, nas telas de convidados e na landing, favicon ICO multi-resolução, wordmark em Bricolage Grotesque 800 servida localmente (`font-brand`) e landing pública editorial em `/login` com prévia do timer, galeria lazy de capas da AniList (`LoginShowcase`), seção "Como funciona" e âncora `#entrar`. Testes: `LayoutFrontendTest`, `LoginLandingTest`, `LoginShowcaseTest` e `AniListApiServiceTest`.
+- [x] **Vitrine:** capturas reais em `docs/screenshots/` (landing, timer, foco, recompensa, biblioteca, dashboard, ranking mensal, ranking geral e perfil), recapturadas em 18/12/2026 com a nova identidade visual (logo maior, wordmark Bricolage, landing editorial e navbar em linha única), além do preview no README e do guia de deploy consolidado.
 - [ ] **Publicação em produção:** Contratar Hostinger KVM 1 + domínio, preencher `.env.prod`, ativar `DEPLOY_ENABLED=true` e validar o deploy automático na VPS.
 - [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.
 - [ ] **Cobertura Frontend:** Ampliar os testes Livewire de `AnimeLibrary` e dos fluxos de paginação além das regressões atuais.
