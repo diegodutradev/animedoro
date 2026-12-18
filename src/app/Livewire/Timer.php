@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Domain\FocusMode;
 use App\Exceptions\DomainRuleViolation;
+use App\Models\Anime;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use App\UseCases\FocusSession\CancelFocusSessionUseCase;
@@ -53,7 +54,7 @@ class Timer extends Component
 
     public ?int $episodeNumber = null;
 
-    public function mount(FocusSessionRepositoryInterface $focusSessions): void
+    public function mount(FocusSessionRepositoryInterface $focusSessions, AnimeRepositoryInterface $animes): void
     {
         $active = $focusSessions->findActive();
 
@@ -76,7 +77,10 @@ class Timer extends Component
         if ($pending) {
             $this->sessionId = $pending->id;
             $this->status = 'awaiting_reward';
-            $this->suggestReward($focusSessions);
+            $this->activeMode = $pending->mode->value;
+            $this->selectedMode = $pending->mode->value;
+            $this->plannedMinutes = $pending->planned_minutes;
+            $this->suggestReward($focusSessions, $animes);
         }
     }
 
@@ -177,15 +181,18 @@ class Timer extends Component
             : 'Esta sessão já estava encerrada.');
     }
 
-    public function complete(CompleteFocusSessionUseCase $useCase, FocusSessionRepositoryInterface $focusSessions): void
-    {
+    public function complete(
+        CompleteFocusSessionUseCase $useCase,
+        FocusSessionRepositoryInterface $focusSessions,
+        AnimeRepositoryInterface $animes,
+    ): void {
         if (! $this->sessionId || $this->status !== 'in_progress') {
             return;
         }
 
         if ($useCase->execute($this->sessionId)) {
             $this->status = 'awaiting_reward';
-            $this->suggestReward($focusSessions);
+            $this->suggestReward($focusSessions, $animes);
         }
     }
 
@@ -195,11 +202,74 @@ class Timer extends Component
             return;
         }
 
-        $anime = $animes->find($this->selectedAnimeId);
+        $anime = $this->availableRewardAnime($animes, $this->selectedAnimeId);
 
         if ($anime) {
-            $this->episodeNumber = $anime->current_episode + 1;
+            $this->episodeNumber = $this->suggestedEpisodeNumber($anime);
         }
+    }
+
+    public function selectAnime(int $animeId, AnimeRepositoryInterface $animes): void
+    {
+        if ($this->status !== 'awaiting_reward') {
+            return;
+        }
+
+        $anime = $this->availableRewardAnime($animes, $animeId);
+
+        if (! $anime) {
+            $this->addError('selectedAnimeId', 'Escolha um anime disponível na sua lista.');
+
+            return;
+        }
+
+        // Clicar de novo no anime já escolhido preserva o episódio ajustado.
+        if ((int) $this->selectedAnimeId === $anime->id) {
+            return;
+        }
+
+        $this->selectedAnimeId = $anime->id;
+        $this->episodeNumber = $this->suggestedEpisodeNumber($anime);
+        $this->resetValidation();
+    }
+
+    public function adjustEpisode(int $delta, AnimeRepositoryInterface $animes): void
+    {
+        if ($this->status !== 'awaiting_reward' || ! $this->selectedAnimeId) {
+            return;
+        }
+
+        $anime = $this->availableRewardAnime($animes, $this->selectedAnimeId);
+
+        if (! $anime) {
+            return;
+        }
+
+        $episode = (int) ($this->episodeNumber ?? $this->suggestedEpisodeNumber($anime));
+        $episode = max(1, $episode + $delta);
+
+        if ($anime->total_episodes) {
+            $episode = min($anime->total_episodes, $episode);
+        }
+
+        $this->episodeNumber = $episode;
+        $this->resetValidation();
+    }
+
+    public function useSuggestedEpisode(AnimeRepositoryInterface $animes): void
+    {
+        if ($this->status !== 'awaiting_reward' || ! $this->selectedAnimeId) {
+            return;
+        }
+
+        $anime = $this->availableRewardAnime($animes, $this->selectedAnimeId);
+
+        if (! $anime) {
+            return;
+        }
+
+        $this->episodeNumber = $this->suggestedEpisodeNumber($anime);
+        $this->resetValidation();
     }
 
     public function registerEpisode(RegisterEpisodeWatchedUseCase $useCase, AnimeRepositoryInterface $animes): void
@@ -268,20 +338,51 @@ class Timer extends Component
         $this->status = 'idle';
     }
 
-    protected function suggestReward(FocusSessionRepositoryInterface $focusSessions): void
+    protected function suggestReward(FocusSessionRepositoryInterface $focusSessions, AnimeRepositoryInterface $animes): void
     {
         $lastSession = $focusSessions->mostRecentWithAnime();
+        $anime = null;
 
         if ($lastSession && $lastSession->anime) {
-            $this->selectedAnimeId = $lastSession->anime->id;
-            $this->episodeNumber = $lastSession->anime->current_episode + 1;
+            $anime = $this->availableRewardAnime($animes, (int) $lastSession->anime->id);
         }
+
+        // Se o último anime assistido não estiver mais disponível (concluído,
+        // abandonado ou removido), sugere o primeiro anime da lista.
+        $anime ??= $animes->availableToWatch()->first();
+
+        if (! $anime) {
+            $this->selectedAnimeId = null;
+            $this->episodeNumber = null;
+
+            return;
+        }
+
+        $this->selectedAnimeId = $anime->id;
+        $this->episodeNumber = $this->suggestedEpisodeNumber($anime);
+    }
+
+    protected function availableRewardAnime(AnimeRepositoryInterface $animes, int $animeId): ?Anime
+    {
+        return $animes->findAvailableToWatch($animeId);
+    }
+
+    protected function suggestedEpisodeNumber(Anime $anime): int
+    {
+        $next = max(1, (int) $anime->current_episode + 1);
+
+        if ($anime->total_episodes && $anime->total_episodes > 0) {
+            $next = min($next, $anime->total_episodes);
+        }
+
+        return $next;
     }
 
     public function render(AnimeRepositoryInterface $animes)
     {
         return view('livewire.timer', [
             'modes' => FocusMode::cases(),
+            'completedMode' => FocusMode::tryFrom($this->activeMode ?? $this->selectedMode) ?? FocusMode::Hard,
             'trackedAnimes' => $this->status === 'awaiting_reward'
                 ? $animes->availableToWatch()
                 : collect(),

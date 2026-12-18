@@ -454,4 +454,243 @@ class TimerTest extends TestCase
             $session->fresh()->ended_at->toDateTimeString(),
         );
     }
+
+    public function test_reward_modal_suggests_the_last_available_anime_and_shows_covers(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $animeA = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime A',
+            'image_url' => 'https://cdn.example.test/capa-a.jpg',
+            'current_episode' => 1,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+        $animeB = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime B',
+            'image_url' => 'https://cdn.example.test/capa-b.jpg',
+            'current_episode' => 4,
+            'total_episodes' => 24,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'anime_id' => $animeB->id,
+            'episode_watched' => 4,
+            'reward_claimed_at' => now()->subHours(2),
+            'started_at' => now()->subHours(3),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subHours(2),
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'mode' => 'easy',
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'awaiting_reward')
+            ->assertSet('selectedAnimeId', $animeB->id)
+            ->assertSet('episodeNumber', 5)
+            ->assertSee('Hora do anime!')
+            ->assertSee('Anime A')
+            ->assertSee('Anime B')
+            ->assertSee('https://cdn.example.test/capa-a.jpg')
+            ->assertSee('https://cdn.example.test/capa-b.jpg')
+            ->assertSee('Registrar episódio 5')
+            ->assertSeeHtml('wire:click="selectAnime('.$animeA->id.')"')
+            ->assertSeeHtml('aria-pressed="true"');
+    }
+
+    public function test_reward_suggestion_falls_back_to_the_first_available_anime_when_last_is_completed(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $finished = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime Concluído',
+            'current_episode' => 12,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_COMPLETED,
+        ]);
+        $available = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime Disponível',
+            'current_episode' => 2,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'anime_id' => $finished->id,
+            'episode_watched' => 12,
+            'reward_claimed_at' => now()->subHours(2),
+            'started_at' => now()->subHours(3),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subHours(2),
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'awaiting_reward')
+            ->assertSet('selectedAnimeId', $available->id)
+            ->assertSet('episodeNumber', 3)
+            ->assertSee('Anime Disponível')
+            ->assertDontSee('Anime Concluído');
+    }
+
+    public function test_selecting_an_anime_updates_the_episode_and_rejects_ineligible_animes(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $this->actingAs($user);
+
+        $watching = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Em andamento',
+            'current_episode' => 5,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+        $planned = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Na fila',
+            'current_episode' => 0,
+            'total_episodes' => null,
+            'status' => Anime::STATUS_PLAN_TO_WATCH,
+        ]);
+        $completed = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Já concluído',
+            'current_episode' => 12,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_COMPLETED,
+        ]);
+        $dropped = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Abandonado',
+            'current_episode' => 2,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_DROPPED,
+        ]);
+        $foreign = Anime::factory()->create([
+            'user_id' => $otherUser->id,
+            'title' => 'De outro usuário',
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        $component = Livewire::test(Timer::class)
+            ->assertSet('status', 'awaiting_reward')
+            ->assertSet('selectedAnimeId', $watching->id)
+            ->assertSet('episodeNumber', 6);
+
+        $component
+            ->call('selectAnime', $planned->id)
+            ->assertSet('selectedAnimeId', $planned->id)
+            ->assertSet('episodeNumber', 1)
+            ->assertHasNoErrors();
+
+        $component
+            ->call('adjustEpisode', 3)
+            ->assertSet('episodeNumber', 4);
+
+        // Clicar de novo no anime já escolhido preserva o episódio ajustado.
+        $component
+            ->call('selectAnime', $planned->id)
+            ->assertSet('episodeNumber', 4);
+
+        foreach ([$completed->id, $dropped->id, $foreign->id, 999999] as $invalidId) {
+            $component
+                ->call('selectAnime', $invalidId)
+                ->assertSet('selectedAnimeId', $planned->id)
+                ->assertSet('episodeNumber', 4)
+                ->assertHasErrors(['selectedAnimeId']);
+        }
+
+        $component->assertDontSee('Já concluído');
+        $component->assertDontSee('Abandonado');
+        $component->assertDontSee('De outro usuário');
+    }
+
+    public function test_adjusting_the_episode_respects_bounds_and_can_restore_the_suggestion(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'current_episode' => 2,
+            'total_episodes' => 12,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        FocusSession::create([
+            'user_id' => $user->id,
+            'started_at' => now()->subMinutes(61),
+            'planned_minutes' => 60,
+            'status' => FocusSession::STATUS_COMPLETED,
+            'ended_at' => now()->subMinute(),
+        ]);
+
+        $component = Livewire::test(Timer::class)
+            ->assertSet('selectedAnimeId', $anime->id)
+            ->assertSet('episodeNumber', 3);
+
+        $component
+            ->call('adjustEpisode', -5)
+            ->assertSet('episodeNumber', 1)
+            ->call('adjustEpisode', -1)
+            ->assertSet('episodeNumber', 1)
+            ->call('adjustEpisode', 50)
+            ->assertSet('episodeNumber', 12)
+            ->call('adjustEpisode', 1)
+            ->assertSet('episodeNumber', 12)
+            ->assertSee('Usar episódio sugerido (3)')
+            ->call('useSuggestedEpisode')
+            ->assertSet('episodeNumber', 3);
+    }
+
+    public function test_selecting_an_anime_is_ignored_outside_the_reward_step(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'status' => Anime::STATUS_WATCHING,
+        ]);
+
+        Livewire::test(Timer::class)
+            ->assertSet('status', 'idle')
+            ->call('selectAnime', $anime->id)
+            ->assertSet('selectedAnimeId', null)
+            ->assertSet('episodeNumber', null)
+            ->assertHasNoErrors();
+    }
 }

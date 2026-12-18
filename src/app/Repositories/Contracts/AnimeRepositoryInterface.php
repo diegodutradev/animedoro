@@ -18,6 +18,8 @@ interface AnimeRepositoryInterface
 
     public function availableToWatch(): Collection;
 
+    public function findAvailableToWatch(int $id): ?Anime;
+
     public function create(array $data): Anime;
 
     public function save(Anime $anime): bool;

@@ -46,6 +46,13 @@ class EloquentAnimeRepository implements AnimeRepositoryInterface
             ->get();
     }
 
+    public function findAvailableToWatch(int $id): ?Anime
+    {
+        return Anime::where('user_id', $this->userId())
+            ->whereIn('status', [Anime::STATUS_WATCHING, Anime::STATUS_PLAN_TO_WATCH])
+            ->find($id);
+    }
+
     public function create(array $data): Anime
     {
         return Anime::create([...$data, 'user_id' => $this->userId()]);
