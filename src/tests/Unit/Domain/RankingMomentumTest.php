@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Domain;
 
+use App\Domain\Avatar;
 use App\Domain\RankingMomentum;
 use App\DTO\LeaderboardEntry;
 use App\DTO\RankingProgress;
@@ -208,6 +209,7 @@ class RankingMomentumTest extends TestCase
             position: $position,
             points: $points,
             focusMinutes: $focusMinutes,
+            avatar: Avatar::default(),
         );
     }
 }

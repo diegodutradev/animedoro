@@ -2,11 +2,14 @@
 
 namespace App\DTO;
 
+use App\Domain\Avatar;
+
 /**
  * Linha de ranking (mensal ou geral) já normalizada a partir da agregação SQL.
  *
  * `focusMinutes` é usado apenas como desempate e como informação de apoio:
  * os pontos oficiais vêm do modo da sessão concluída + episódios reivindicados.
+ * `avatar` é a chave do catálogo fechado (`App\Domain\Avatar`).
  */
 final readonly class LeaderboardEntry
 {
@@ -16,6 +19,7 @@ final readonly class LeaderboardEntry
         public int $position,
         public int $points,
         public int $focusMinutes,
+        public Avatar $avatar,
     ) {}
 
     public static function fromRow(object $row): self
@@ -26,6 +30,7 @@ final readonly class LeaderboardEntry
             position: (int) $row->position,
             points: (int) $row->points,
             focusMinutes: intdiv(max(0, (int) $row->focus_seconds), 60),
+            avatar: Avatar::tryFrom((string) ($row->avatar ?? '')) ?? Avatar::default(),
         );
     }
 
@@ -34,7 +39,7 @@ final readonly class LeaderboardEntry
      * (`cache.serializable_classes = false`). Guardamos só escalares e
      * reidratamos o DTO na saída para o cache continuar seguro e funcional.
      *
-     * @return array{user_id: int, name: string, position: int, points: int, focus_minutes: int}
+     * @return array{user_id: int, name: string, position: int, points: int, focus_minutes: int, avatar: string}
      */
     public function toCacheArray(): array
     {
@@ -44,11 +49,12 @@ final readonly class LeaderboardEntry
             'position' => $this->position,
             'points' => $this->points,
             'focus_minutes' => $this->focusMinutes,
+            'avatar' => $this->avatar->value,
         ];
     }
 
     /**
-     * @param  array{user_id: int, name: string, position: int, points: int, focus_minutes: int}  $data
+     * @param  array{user_id: int, name: string, position: int, points: int, focus_minutes: int, avatar?: string}  $data
      */
     public static function fromCacheArray(array $data): self
     {
@@ -58,6 +64,7 @@ final readonly class LeaderboardEntry
             position: (int) $data['position'],
             points: (int) $data['points'],
             focusMinutes: (int) $data['focus_minutes'],
+            avatar: Avatar::tryFrom((string) ($data['avatar'] ?? '')) ?? Avatar::default(),
         );
     }
 }

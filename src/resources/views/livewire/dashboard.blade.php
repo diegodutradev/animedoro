@@ -43,7 +43,12 @@
                     </div>
 
                     @if ($monthlyRanking->me)
-                        <div class="flex items-end gap-3 mt-4">
+                        <div class="flex items-center gap-3 mt-4">
+                            <img src="{{ $monthlyRanking->me->avatar->url() }}"
+                                 alt=""
+                                 width="80"
+                                 height="80"
+                                 class="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-full object-cover ring-2 ring-focus-glow/70 shadow-lg shadow-focus-glow/20">
                             <p class="font-timer text-4xl font-bold leading-none text-focus-glow">{{ $monthlyRanking->me->position }}º</p>
                             <div>
                                 <p class="font-timer text-lg font-bold leading-none">{{ $monthlyRanking->me->points }} <span class="text-xs font-normal text-paper/40">pts</span></p>
@@ -108,7 +113,12 @@
                     </div>
 
                     @if ($allTimeRanking->me)
-                        <div class="flex items-end gap-3 mt-4">
+                        <div class="flex items-center gap-3 mt-4">
+                            <img src="{{ $allTimeRanking->me->avatar->url() }}"
+                                 alt=""
+                                 width="80"
+                                 height="80"
+                                 class="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-full object-cover ring-2 ring-reward-glow/70 shadow-lg shadow-reward-glow/20">
                             <p class="font-timer text-4xl font-bold leading-none text-reward-glow">{{ $allTimeRanking->me->position }}º</p>
                             <div>
                                 <p class="font-timer text-lg font-bold leading-none">{{ $allTimeRanking->me->points }} <span class="text-xs font-normal text-paper/40">pts</span></p>
@@ -163,7 +173,7 @@
             </div>
 
             @if ($monthlyRanking->podium->isNotEmpty())
-                <div data-ranking-podium class="mt-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                <div data-ranking-podium class="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
                     <div class="flex items-center justify-between gap-3 mb-4">
                         <div>
                             <h4 class="text-sm font-semibold">Pódio do mês</h4>
@@ -173,11 +183,17 @@
                     </div>
                     <div class="grid grid-cols-3 gap-2">
                         @foreach ($monthlyRanking->podium as $entry)
-                            <div class="rounded-xl border p-3 text-center transition-colors {{ $entry->userId === (int) auth()->id() ? 'border-focus-glow/40 bg-focus-deep/40' : 'border-white/10 bg-white/5' }}">
+                            <div class="rounded-xl border p-2.5 sm:p-3 text-center transition-colors {{ $entry->userId === (int) auth()->id() ? 'border-focus-glow/40 bg-focus-deep/40' : 'border-white/10 bg-white/5' }}">
                                 <p class="font-timer text-lg font-bold leading-none {{ $entry->position === 1 ? 'text-reward-glow' : 'text-paper/60' }}">
                                     {{ $entry->position }}º
                                 </p>
-                                <p class="text-xs font-semibold truncate mt-1" title="{{ $entry->name }}">{{ $entry->name }}</p>
+                                <img src="{{ $entry->avatar->url() }}"
+                                     alt=""
+                                     loading="lazy"
+                                     width="96"
+                                     height="96"
+                                     class="mx-auto mt-2.5 h-14 w-14 sm:h-24 sm:w-24 rounded-full object-cover ring-2 {{ $entry->position === 1 ? 'ring-reward-glow/70 shadow-lg shadow-reward-glow/25' : 'ring-white/15' }}">
+                                <p class="text-xs font-semibold truncate mt-2.5" title="{{ $entry->name }}">{{ $entry->name }}</p>
                                 @if ($entry->userId === (int) auth()->id())
                                     <p class="text-[10px] text-focus-glow">você</p>
                                 @endif

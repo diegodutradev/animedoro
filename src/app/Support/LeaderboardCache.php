@@ -18,9 +18,9 @@ final class LeaderboardCache
 
     public const TIMEZONE = 'America/Sao_Paulo';
 
-    // Versão nas chaves para não reaproveitar entradas antigas gravadas com
-    // objetos (incompatíveis com `cache.serializable_classes = false`).
-    private const KEY_PREFIX = 'leaderboard:v2:';
+    // Versão nas chaves para não reaproveitar entradas antigas: v2 corrigiu
+    // objetos serializados e v3 adiciona o avatar ao DTO do ranking.
+    private const KEY_PREFIX = 'leaderboard:v3:';
 
     public static function monthKey(CarbonInterface $moment): string
     {

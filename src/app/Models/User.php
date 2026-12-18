@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Avatar;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'password',
         'show_in_ranking',
+        'avatar',
     ];
 
     protected $hidden = [
@@ -30,6 +32,27 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'show_in_ranking' => 'boolean',
+            'avatar' => Avatar::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            $raw = $user->getAttributes()['avatar'] ?? null;
+
+            if ($raw instanceof Avatar) {
+                return;
+            }
+
+            if (! is_string($raw) || Avatar::tryFrom($raw) === null) {
+                $user->setAttribute('avatar', Avatar::random()->value);
+            }
+        });
+    }
+
+    public function avatarUrl(): string
+    {
+        return ($this->avatar ?? Avatar::default())->url();
     }
 }

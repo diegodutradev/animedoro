@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Domain\Avatar;
 use App\Livewire\Register;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
@@ -29,6 +30,41 @@ class RegisterTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'fulano@example.com']);
         Event::assertDispatched(Registered::class);
+
+        $user = User::where('email', 'fulano@example.com')->sole();
+        $this->assertInstanceOf(Avatar::class, $user->avatar);
+    }
+
+    public function test_new_users_receive_a_random_avatar_from_the_catalog(): void
+    {
+        $assigned = [];
+
+        for ($i = 0; $i < 40; $i++) {
+            $user = User::factory()->create();
+            $this->assertContains($user->fresh()->avatar, Avatar::cases());
+            $assigned[$user->fresh()->avatar->value] = true;
+        }
+
+        // Com 40 sorteios entre 21 opções, é praticamente impossível sair sempre o mesmo.
+        $this->assertGreaterThan(1, count($assigned));
+    }
+
+    public function test_a_created_user_without_an_explicit_avatar_gets_a_random_one(): void
+    {
+        $user = User::create([
+            'name' => 'Sem Avatar',
+            'email' => 'sem-avatar@example.com',
+            'password' => 'senha-segura-123',
+        ]);
+
+        $this->assertInstanceOf(Avatar::class, $user->fresh()->avatar);
+    }
+
+    public function test_an_explicit_valid_avatar_is_preserved_on_creation(): void
+    {
+        $user = User::factory()->create(['avatar' => '12']);
+
+        $this->assertSame(Avatar::from('12'), $user->fresh()->avatar);
     }
 
     public function test_registration_requires_a_unique_email(): void

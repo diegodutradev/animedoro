@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domain\Avatar;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,7 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'show_in_ranking' => true,
+            'avatar' => Avatar::random()->value,
         ];
     }
 
