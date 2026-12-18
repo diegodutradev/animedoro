@@ -2,6 +2,9 @@
 /Tomate Místico sem fundo.png
 /logo animedoro.png
 
+# Originais 1080px dos avatares (versões 256px otimizadas ficam em public/avatares)
+/avatares-originais/
+
 *.log
 .DS_Store
 .env

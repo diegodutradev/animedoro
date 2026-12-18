@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Avatar;
 use App\DTO\LeaderboardEntry;
 use App\Livewire\Leaderboard;
 use App\Models\FocusSession;
@@ -10,6 +11,8 @@ use App\Repositories\Contracts\LeaderboardRepositoryInterface;
 use App\Support\LeaderboardCache;
 use App\UseCases\Leaderboard\GetAllTimeLeaderboardUseCase;
 use App\UseCases\Leaderboard\GetMonthlyLeaderboardUseCase;
+use App\UseCases\Profile\UpdateAvatarUseCase;
+use App\UseCases\Profile\UpdateProfileNameUseCase;
 use App\UseCases\Profile\UpdateRankingPreferenceUseCase;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -337,7 +340,7 @@ class LeaderboardTest extends TestCase
             'cache.serializable_classes' => false,
         ]);
 
-        $user = User::factory()->create(['name' => 'Ana']);
+        $user = User::factory()->create(['name' => 'Ana', 'avatar' => '6']);
 
         $this->completedSession($user, 'hard');
 
@@ -352,13 +355,17 @@ class LeaderboardTest extends TestCase
             $this->assertInstanceOf(LeaderboardEntry::class, $result['top'][0]);
             $this->assertSame('Ana', $result['top'][0]->name);
             $this->assertSame(2, $result['top'][0]->points);
+            $this->assertSame(Avatar::from('6'), $result['top'][0]->avatar);
             $this->assertSame(1, $result['me']->position);
+            $this->assertSame(Avatar::from('6'), $result['me']->avatar);
 
             $allTimeResult = $allTime->execute($user->id);
 
             $this->assertInstanceOf(LeaderboardEntry::class, $allTimeResult['top'][0]);
             $this->assertSame('Ana', $allTimeResult['top'][0]->name);
             $this->assertSame(2, $allTimeResult['me']->points);
+            $this->assertSame(Avatar::from('6'), $allTimeResult['top'][0]->avatar);
+            $this->assertSame(Avatar::from('6'), $allTimeResult['me']->avatar);
         }
 
         $this->assertTrue(Cache::has(LeaderboardCache::topKey(LeaderboardCache::monthKey(Carbon::now()))));
@@ -380,6 +387,7 @@ class LeaderboardTest extends TestCase
             position: 51,
             points: 3,
             focusMinutes: 120,
+            avatar: Avatar::from('7'),
         );
 
         $repository = new class($entry) implements LeaderboardRepositoryInterface
@@ -432,12 +440,14 @@ class LeaderboardTest extends TestCase
             $this->assertInstanceOf(LeaderboardEntry::class, $monthlyResult['me']);
             $this->assertSame('Fora do Top', $monthlyResult['me']->name);
             $this->assertSame(51, $monthlyResult['me']->position);
+            $this->assertSame(Avatar::from('7'), $monthlyResult['me']->avatar);
 
             $allTimeResult = $allTime->execute(77);
 
             $this->assertInstanceOf(LeaderboardEntry::class, $allTimeResult['me']);
             $this->assertSame('Fora do Top', $allTimeResult['me']->name);
             $this->assertSame(3, $allTimeResult['me']->points);
+            $this->assertSame(Avatar::from('7'), $allTimeResult['me']->avatar);
         }
 
         $this->assertSame(1, $repository->topCalls);
@@ -515,6 +525,7 @@ class LeaderboardTest extends TestCase
         $user = User::factory()->create([
             'name' => 'Pessoa Pública',
             'email' => 'segredo@example.com',
+            'avatar' => '9',
         ]);
         $this->completedSession($user, 'hard');
 
@@ -522,7 +533,48 @@ class LeaderboardTest extends TestCase
 
         Livewire::test(Leaderboard::class)
             ->assertSee('Pessoa Pública')
-            ->assertDontSee('segredo@example.com');
+            ->assertSee('/avatares/9.jpg', false)
+            ->assertDontSee('segredo@example.com')
+            ->assertDontSee('userId');
+    }
+
+    public function test_changing_the_avatar_updates_the_ranking_immediately(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $user = User::factory()->create(['name' => 'Troca Avatar', 'avatar' => '5']);
+        $this->completedSession($user, 'hard');
+
+        $useCase = app(GetMonthlyLeaderboardUseCase::class);
+
+        $this->assertSame(Avatar::from('5'), $useCase->execute($user->id)['me']->avatar);
+
+        $this->actingAs($user);
+        app(UpdateAvatarUseCase::class)->execute('11');
+
+        $this->assertSame(Avatar::from('11'), $useCase->execute($user->id)['me']->avatar);
+        $this->assertSame(Avatar::from('11'), app(GetAllTimeLeaderboardUseCase::class)->execute($user->id)['me']->avatar);
+
+        Livewire::test(Leaderboard::class)
+            ->assertSee('/avatares/11.jpg', false)
+            ->assertDontSee('/avatares/5.jpg', false);
+    }
+
+    public function test_updating_the_profile_name_updates_the_ranking_immediately(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $user = User::factory()->create(['name' => 'Nome Antigo']);
+        $this->completedSession($user, 'hard');
+
+        $useCase = app(GetMonthlyLeaderboardUseCase::class);
+
+        $this->assertSame('Nome Antigo', $useCase->execute($user->id)['me']->name);
+
+        $this->actingAs($user);
+        app(UpdateProfileNameUseCase::class)->execute('Nome Novo');
+
+        $this->assertSame('Nome Novo', $useCase->execute($user->id)['me']->name);
     }
 
     private function completedSession(

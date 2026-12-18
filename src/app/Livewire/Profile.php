@@ -2,13 +2,16 @@
 
 namespace App\Livewire;
 
+use App\Domain\Avatar;
 use App\Exceptions\DomainRuleViolation;
 use App\Exceptions\InvalidCurrentPassword;
+use App\UseCases\Profile\UpdateAvatarUseCase;
 use App\UseCases\Profile\UpdateProfileEmailUseCase;
 use App\UseCases\Profile\UpdateProfileNameUseCase;
 use App\UseCases\Profile\UpdateProfilePasswordUseCase;
 use App\UseCases\Profile\UpdateRankingPreferenceUseCase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Livewire\Component;
 
@@ -28,6 +31,8 @@ class Profile extends Component
 
     public bool $show_in_ranking = true;
 
+    public string $avatar = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -35,6 +40,29 @@ class Profile extends Component
         $this->name = $user->name;
         $this->email = $user->email;
         $this->show_in_ranking = (bool) $user->show_in_ranking;
+        $this->avatar = ($user->avatar ?? Avatar::default())->value;
+    }
+
+    public function updateAvatar(UpdateAvatarUseCase $useCase): void
+    {
+        $this->validate(
+            ['avatar' => ['required', Rule::enum(Avatar::class)]],
+            [
+                'avatar.required' => 'Escolha um avatar.',
+                'avatar.enum' => 'Escolha um avatar disponível na lista.',
+            ],
+        );
+
+        try {
+            $useCase->execute($this->avatar);
+        } catch (DomainRuleViolation $exception) {
+            $this->addError('avatar', $exception->getMessage());
+
+            return;
+        }
+
+        $this->avatar = (Auth::user()->avatar ?? Avatar::default())->value;
+        $this->dispatch('toast', message: 'Avatar atualizado.');
     }
 
     public function updateName(UpdateProfileNameUseCase $useCase): void
@@ -135,6 +163,8 @@ class Profile extends Component
     {
         return view('livewire.profile', [
             'emailVerified' => Auth::user()->hasVerifiedEmail(),
+            'avatars' => Avatar::cases(),
+            'currentAvatar' => Auth::user()->avatar ?? Avatar::default(),
         ]);
     }
 }

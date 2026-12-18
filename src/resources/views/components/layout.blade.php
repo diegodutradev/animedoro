@@ -33,7 +33,15 @@
                     Animedoro
                 </h1>
                 @auth
-                    <p class="text-xs sm:text-sm text-paper/50 mt-1.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
+                    <p class="text-xs sm:text-sm text-paper/50 mt-1.5 flex items-center justify-center md:justify-start gap-2">
+                        <img src="{{ auth()->user()->avatarUrl() }}"
+                             alt=""
+                             aria-hidden="true"
+                             width="32"
+                             height="32"
+                             class="h-7 w-7 sm:h-8 sm:w-8 rounded-full object-cover ring-2 ring-focus-glow/40 shadow-md shadow-focus-glow/20">
+                        <span>Olá, {{ explode(' ', auth()->user()->name)[0] }}</span>
+                    </p>
                 @endauth
             </div>
             <nav class="flex max-w-full flex-wrap justify-center gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:flex-nowrap"

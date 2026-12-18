@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Domain\Avatar;
 use App\Livewire\Profile;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -266,6 +267,60 @@ class ProfileTest extends TestCase
             ->set('password_confirmation', 'curta')
             ->call('updatePassword')
             ->assertHasErrors('password');
+    }
+
+    public function test_the_profile_lists_the_available_avatars_and_marks_the_current_one(): void
+    {
+        $user = User::factory()->create(['avatar' => '4']);
+        $this->actingAs($user);
+
+        $this->get('/perfil')
+            ->assertOk()
+            ->assertSee('Avatar')
+            ->assertSee('avatares/4.jpg', false)
+            ->assertSee('avatares/21.jpg', false);
+
+        Livewire::test(Profile::class)
+            ->assertSet('avatar', '4');
+    }
+
+    public function test_a_user_can_change_their_avatar_and_the_change_is_audited(): void
+    {
+        $user = User::factory()->create(['avatar' => '2']);
+        $this->actingAs($user);
+
+        Livewire::test(Profile::class)
+            ->assertSet('avatar', '2')
+            ->set('avatar', '17')
+            ->call('updateAvatar')
+            ->assertHasNoErrors()
+            ->assertSet('avatar', '17')
+            ->assertDispatched('toast');
+
+        $this->assertSame(Avatar::from('17'), $user->fresh()->avatar);
+
+        $entry = AuditLog::where('event', 'profile.avatar_updated')->sole();
+
+        $this->assertSame($user->id, $entry->user_id);
+        $this->assertSame('17', $entry->properties['avatar']);
+    }
+
+    public function test_an_invalid_avatar_is_rejected_by_the_server(): void
+    {
+        $user = User::factory()->create(['avatar' => '3']);
+        $this->actingAs($user);
+
+        Livewire::test(Profile::class)
+            ->set('avatar', '22')
+            ->call('updateAvatar')
+            ->assertHasErrors('avatar');
+
+        Livewire::test(Profile::class)
+            ->set('avatar', '../../etc/passwd')
+            ->call('updateAvatar')
+            ->assertHasErrors('avatar');
+
+        $this->assertSame(Avatar::from('3'), $user->fresh()->avatar);
     }
 
     public function test_a_user_can_opt_out_of_the_monthly_ranking(): void

@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  *
  * A lista `top` já vem ordenada por posição e `me` é a posição individual,
  * inclusive quando o usuário está fora do top 50. Só dados públicos do
- * ranking (nome, pontos, minutos e posição) são usados no resumo.
+ * ranking (nome, avatar, pontos, minutos e posição) são usados no resumo.
  */
 final class RankingMomentum
 {

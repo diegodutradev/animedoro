@@ -19,9 +19,9 @@ class DashboardRankingTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
 
-        $ana = User::factory()->create(['name' => 'Ana Geral', 'email' => 'ana@example.com']);
-        $lucas = User::factory()->create(['name' => 'Lucas Rival', 'email' => 'lucas@example.com']);
-        $marina = User::factory()->create(['name' => 'Marina Eu', 'email' => 'marina@example.com']);
+        $ana = User::factory()->create(['name' => 'Ana Geral', 'email' => 'ana@example.com', 'avatar' => '4']);
+        $lucas = User::factory()->create(['name' => 'Lucas Rival', 'email' => 'lucas@example.com', 'avatar' => '6']);
+        $marina = User::factory()->create(['name' => 'Marina Eu', 'email' => 'marina@example.com', 'avatar' => '9']);
 
         // Ana só pontuou em novembro: lidera o geral, mas fica fora do mensal.
         $this->completedSession($ana, 'hard', Carbon::parse('2026-11-10 12:00:00', 'UTC'));
@@ -47,6 +47,8 @@ class DashboardRankingTest extends TestCase
             ->assertSee('Progresso até a próxima posição: 40%', false)
             ->assertSee('Pódio do mês')
             ->assertSee('você')
+            ->assertSee('/avatares/9.jpg', false)
+            ->assertSee('/avatares/6.jpg', false)
             ->assertDontSee('Ana Geral')
             ->assertDontSee('ana@example.com')
             ->assertDontSee('lucas@example.com')
@@ -133,7 +135,7 @@ class DashboardRankingTest extends TestCase
             'cache.serializable_classes' => false,
         ]);
 
-        $user = User::factory()->create(['name' => 'Marina Cache']);
+        $user = User::factory()->create(['name' => 'Marina Cache', 'avatar' => '13']);
         $this->completedSession($user, 'hard');
         $this->actingAs($user);
 
@@ -144,7 +146,8 @@ class DashboardRankingTest extends TestCase
                 ->assertOk()
                 ->assertSee('Seu progresso')
                 ->assertSee('Marina Cache')
-                ->assertSee('Ranking mensal');
+                ->assertSee('Ranking mensal')
+                ->assertSee('/avatares/13.jpg', false);
         }
     }
 

@@ -24,6 +24,7 @@ class EloquentLeaderboardRepository implements LeaderboardRepositoryInterface
             SELECT
                 u.id AS user_id,
                 u.name,
+                u.avatar,
                 SUM(
                     CASE WHEN fs.status = 'completed'
                         THEN CASE fs.mode WHEN 'hard' THEN 2 ELSE 1 END
@@ -44,13 +45,14 @@ class EloquentLeaderboardRepository implements LeaderboardRepositoryInterface
             INNER JOIN users u ON u.id = fs.user_id
             WHERE u.email_verified_at IS NOT NULL
               AND u.show_in_ranking = 1%s
-            GROUP BY u.id, u.name
+            GROUP BY u.id, u.name, u.avatar
             HAVING points > 0
         ),
         ranked AS (
             SELECT
                 user_id,
                 name,
+                avatar,
                 points,
                 focus_seconds,
                 ROW_NUMBER() OVER (
