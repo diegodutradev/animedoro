@@ -18,6 +18,10 @@ export default defineConfig({
                     weights: [500, 600, 700],
                     optimizedFallbacks: false,
                 }),
+                bunny('Bricolage Grotesque', {
+                    weights: [800],
+                    optimizedFallbacks: false,
+                }),
                 bunny('JetBrains Mono', {
                     weights: [500, 700],
                     optimizedFallbacks: false,

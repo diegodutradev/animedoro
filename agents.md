@@ -2,7 +2,7 @@
 
 > Guia operacional para agentes de IA e pessoas desenvolvedoras.
 > Sintetiza a auditoria técnica de 12/12/2026 e as regras que não podem ser quebradas.
-> Última atualização: 17/12/2026.
+> Última atualização: 18/12/2026.
 
 ---
 
@@ -16,7 +16,7 @@
 - **CI/CD:** `.github/workflows/ci.yml` + `deploy.yml`; guia em `docs/CI-CD.md`.
 - **Autenticação:** sessão (`web`) + e-mail verificado (`MustVerifyEmail`).
 - **Multiusuário:** todo dado de anime/sessão pertence a um `user_id`.
-- **Vitrine:** README com capturas reais em `docs/screenshots/`; guias em `docs/DEPLOY.md` e `docs/CI-CD.md`.
+- **Vitrine:** README com capturas reais em `docs/screenshots/` (landing, timer, foco, recompensa, biblioteca, dashboard, rankings mensal/geral e perfil); guias em `docs/DEPLOY.md` e `docs/CI-CD.md`.
 
 **Regra de ouro:** nenhuma leitura ou escrita de dados de usuário pode ocorrer sem escopo explícito por `user_id`.
 
@@ -57,8 +57,8 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod up -d --build
 - O `TestCase` só protege contra MySQL; não rode a suíte apontando para SQLite em arquivo ou para banco de desenvolvimento.
 - Nunca execute `migrate:fresh` no banco de desenvolvimento sem confirmação explícita.
 - No compose de desenvolvimento, o container `app` não inclui Node; o build de frontend deve rodar no host. As imagens de produção (`Dockerfile.prod`) já compilam os assets em estágio Node.
-- O baseline do Pint está normalizado (`pint --test` passa em 144 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
-- A suíte atual tem 206 testes / 877 asserções; inclui `TimerFrontendTest` (cleanup do timer no Alpine e ticker global do título), `TimerTitleTest` (título nas 5 páginas autenticadas, pausa e isolamento), `DashboardTest` (placeholder de capa), `DashboardRankingTest` (ranking no dashboard, líder, fora do top 50, opt-out, cache `database` e privacidade), `RankingMomentumTest` (gaps/pódio), `LayoutFrontendTest` (navbar em linha única) e regressão de cache `database` sem objetos no `LeaderboardTest`.
+- O baseline do Pint está normalizado (`pint --test` passa em 147 arquivos). Rode Pint nos arquivos alterados antes de finalizar.
+- A suíte atual tem 216 testes / 944 asserções; inclui `TimerFrontendTest` (cleanup do timer no Alpine e ticker global do título), `TimerTitleTest` (título nas 5 páginas autenticadas, pausa e isolamento), `DashboardTest` (placeholder de capa), `DashboardRankingTest` (ranking no dashboard, líder, fora do top 50, opt-out, cache `database` e privacidade), `RankingMomentumTest` (gaps/pódio), `LayoutFrontendTest` (navbar em linha única, logo/favicon e fonte da marca), `LoginLandingTest` (landing pública e lazy loading sem chamar AniList), `LoginShowcaseTest` (capas, escape de títulos e fallback) e regressão de cache `database` sem objetos no `LeaderboardTest`.
 - A migration de sessão ativa usa coluna gerada e window function (MySQL 8.0.13+).
 
 ### Fluxo de trabalho (branches e PRs)
@@ -196,7 +196,7 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 ### 5.1 Livewire
 
 - Propriedades controladas pelo servidor devem usar `#[Locked]` (ex.: `sessionId`, status do timer).
-- **Nunca** use um array público como fonte de verdade para persistência. `AnimeSearch::$results` é `#[Locked]` e `save()` envia só o `mal_id`, reconsultado na API.
+- **Nunca** use um array público como fonte de verdade para persistência. `AnimeSearch::$results` é `#[Locked]` e `save()` envia só o `mal_id`, reconsultado na API. `LoginShowcase::$covers` também é `#[Locked]` e só recebe dados normalizados do serviço.
 - Ações públicas do Livewire podem ser chamadas fora do fluxo visual; valide estado no servidor, não apenas no Blade.
 - `verified` é reaplicado nas requisições de update do Livewire via `EnsureEmailIsVerified`, registrado como persistent middleware em `AppServiceProvider::boot()`. Não remova esse registro.
 - Toda ação que altera dados deve validar entrada e autoria.
@@ -217,7 +217,8 @@ A reivindicação deve ocorrer em **transação**: atualizar a sessão de forma 
 - Não interpole dados externos em HTML, atributos de evento ou JavaScript sem escape.
 - Assets são compilados pelo Vite e servidos localmente; não reintroduza CDNs de Tailwind/fontes.
 - `SecurityHeaders` aplica CSP com nonce em toda resposta `web`. Alpine exige `'unsafe-eval'`; scripts inline novos precisam de `nonce="{{ Vite::cspNonce() }}"` ou devem ir para `resources/js/app.js`.
-- A CSP permite imagens `https:` (capas da AniList), mas `connect-src` fica restrito à própria origem.
+- A CSP permite imagens `https:` (capas da AniList, inclusive na galeria da landing), mas `connect-src` fica restrito à própria origem. A landing `/login` não usa `style=` inline; animações, backdrop, marquee e skeleton ficam em `resources/css/app.css`.
+- A galeria da landing carrega via `<livewire:login-showcase lazy />`; títulos de capas vêm da AniList e são sempre escapados com `{{ }}`. O primeiro GET de `/login` não pode chamar a AniList (garantido por `LoginLandingTest`).
 - Mantenha `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy` no middleware.
 
 ### 5.4 Banco e SQL
@@ -289,6 +290,7 @@ Atualize os checkboxes conforme corrigir. Cada item deve vir acompanhado de test
 - [x] **Navbar e placeholder do dashboard.** Concluído em 16/12/2026: header em linha no desktop (`md:flex-row`), nav com `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap`; histórico do dashboard ganhou placeholder `data-thumbnail-placeholder` do mesmo tamanho da capa para sessões sem anime/capa. Testes: `LayoutFrontendTest` e `DashboardTest`. Capturas em `docs/screenshots/` recapturadas em 16/12/2026, incluindo `ranking-geral.png`.
 - [x] **Título global do timer e cache dos rankings.** Concluído em 16/12/2026: view composer de `components.layout` compartilha a sessão ativa via `data-focus-*` (inclusive `paused_at`) e o `app.js` mantém o ticker global do título em todas as páginas autenticadas; `Timer` sincroniza o estado via `animedoroTitle.sync`. O cache dos rankings passou a guardar apenas arrays escalares (`LeaderboardEntry::toCacheArray/fromCacheArray`) com chaves `leaderboard:v2:`, corrigindo o 500 em cache hit no store `database` causado por `serializable_classes=false`. Testes: `TimerTitleTest` (5 páginas, pausa, sessões encerradas, isolamento e guest), `TimerFrontendTest` e `LeaderboardTest` com store `database` para top e posição individual.
 - [x] **Dashboard gamificado.** Concluído em 16/12/2026: `GetDashboardRankingUseCase` + `RankingMomentum`/`RankingProgress` derivam posição, alvo, gaps de pontos/minutos, percentual e pódio do mês a partir dos rankings em cache; `GetDashboardMetricsUseCase` também devolve `completedSessions`/`cancelledSessions`; view reformulada com cards mensal/geral, pódio, aviso de opt-out, estados vazios, CTA "Focar agora" e histórico preservado (placeholder `w-8 h-11`). Testes: `RankingMomentumTest` (9 cenários), `DashboardRankingTest` (mensal+geral, líder, novo usuário, opt-out, fora do top 50, cache `database` sem objetos e privacidade) e métricas atualizadas; captura `docs/screenshots/dashboard.png` recapturada.
+- [x] **Identidade visual e landing.** Concluído em 18/12/2026: logo Tomate Místico (PNG 128/256/32 e Apple Touch 180) no cabeçalho autenticado, telas de convidados e landing, favicon ICO multi-resolução em `public/favicon.ico`, wordmark em Bricolage Grotesque 800 baixada no build via Bunny (`font-brand` em `app.css`/`vite.config.js`) e landing pública editorial em `/login` com hero, prévia do timer, galeria lazy de capas da AniList (`LoginShowcase` + `AniListApiService::showcaseCovers()` com cache de 12h/5min), seção "Como funciona" e âncora `#entrar`. Assets em `src/public/`, sem CDN; fontes em alta resolução continuam ignoradas. Testes: `LayoutFrontendTest`, `LoginLandingTest`, `LoginShowcaseTest` e `AniListApiServiceTest`; capturas de `docs/screenshots/` recapturadas em 18/12/2026 incluindo `login.png`.
 
 ---
 
@@ -335,7 +337,7 @@ Antes de considerar uma tarefa concluída:
 - **Sessão ativa:** o invariante é garantido por transação/lock e pelo índice único `(user_id, active_slot)`; não remova a constraint ao alterar o fluxo de start.
 - **Modo de foco:** a duração e os pontos vivem em `App\Domain\FocusMode`; não aceite `planned_minutes` do cliente nem deixe o modo ser trocado no meio da sessão. O backfill de sessões antigas é `hard`.
 - **Docker:** `docker-compose.yml` é local-only (`APP_DEBUG=true`, credenciais fracas, MySQL exposto). Produção usa `docker-compose.prod.yml` (non-root, TLS, sem portas de banco); não misture os dois.
-- **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle.
+- **Busca externa:** `AnimeSearch` limita a 20 buscas/minuto por usuário/IP e `AniListApiService` usa timeout de 10s, retry com backoff e cache. Não reintroduza a Jikan nem remova o throttle. As capas da vitrine usam uma query separada (`showcaseCovers`) com cache de 12h para sucesso e 5 min para falha; a falha cacheada é intencional para a landing não repetir chamada lenta a cada visita.
 - **Auditoria duplicada:** o Laravel 13 descobre listeners em `app/Listeners` automaticamente; registrar `DomainActivity` de novo em `AppServiceProvider` cria duas linhas por transição.
 - **CSP com nonce:** scripts inline novos precisam do `nonce` do `SecurityHeaders`/`Vite::cspNonce()`; prefira adicionar comportamento em `resources/js/app.js`.
 - **Reset de senha:** mantenha respostas genéricas e o throttle; não revele se o e-mail existe nem permita alterar o token pelo cliente.
@@ -351,8 +353,9 @@ Antes de considerar uma tarefa concluída:
 - **Título global do timer:** o layout autenticado recebe `$activeFocusSession` pelo view composer de `components.layout` em `AppServiceProvider` e renderiza `data-focus-*` no `<body>`; `resources/js/app.js` lê esses dados em `titleTicker.initFromLayout()` e o componente `Timer` sincroniza mudanças com `window.animedoroTitle.sync(...)`. Não volte a escrever `document.title` direto no componente, não consulte Eloquent na view e não duplique intervalos: `TimerTitleTest` cobre as 5 páginas autenticadas e o isolamento entre usuários.
 - **Cache com objetos (Laravel 13):** `config/cache.php` usa `serializable_classes = false`, então `Cache::remember` com `Collection`/DTO devolve `__PHP_Incomplete_Class` no cache hit e derruba `/ranking` com 500. Cacheie apenas arrays escalares e reidrate os DTOs (`LeaderboardEntry::toCacheArray/fromCacheArray`); ao mudar o formato, versione a chave (`LeaderboardCache::KEY_PREFIX`). A suíte padrão usa `CACHE_STORE=array`, que não pega esse erro; o teste de regressão troca para o store `database`.
 - **Resumo de ranking do dashboard:** posição/alvo/progresso vêm de `RankingMomentum` sobre os `LeaderboardEntry` já ordenados (1º ao 50º) devolvidos por `GetMonthlyLeaderboardUseCase`/`GetAllTimeLeaderboardUseCase`; não faça nova query cross-user no Livewire nem ordene a lista na view. Fora do top 50 o alvo é o último colocado do top 50; o líder compara com o vice; gap de pontos e gap de minutos têm significados diferentes (quanto falta para alcançar vs. vantagem sobre o perseguidor). Opt-out (`show_in_ranking = false`) precisa mascarar `me`/alvo mesmo se vier posição, e a view nunca deve renderizar `userId`/e-mail. `DashboardRankingTest` cobre.
-- **Capturas da vitrine:** as imagens em `docs/screenshots/` são reais do app local (dados de demonstração); ao mudar a UI, recapture e mantenha os caminhos referenciados no README.
-- **Navbar e histórico do dashboard:** o menu usa `md:flex-row`, `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap` para não quebrar em duas linhas no desktop; `LayoutFrontendTest` guarda isso. Sessões sem anime/capa no histórico usam o placeholder `data-thumbnail-placeholder` com `w-8 h-11` (mesmo tamanho da capa) e `aria-hidden="true"`; `DashboardTest` cobre.
+- **Capturas da vitrine:** as imagens em `docs/screenshots/` são reais do app local (dados de demonstração); ao mudar a UI, recapture e mantenha os caminhos referenciados no README. O preview inclui `login.png` (landing) além das telas autenticadas; captures em 1281px de largura para manter o padrão do README.
+- **Identidade visual, logo e landing:** os assets públicos ficam em `src/public/images/` (`tomate-mistico.png` 128px para 1x, `tomate-mistico-256.png` para 2x, `tomate-mistico-32.png`, `tomate-mistico-180.png`) e o favicon multi-resolução em `src/public/favicon.ico`; `partials/head.blade.php` referencia os três com `?v=2` para invalidar cache. O layout autenticado usa logo `h-16 w-16 sm:h-24 sm:w-24`, convidados `h-24 w-24 sm:h-28 sm:w-28` e a landing `h-18 w-18 sm:h-24 lg:h-32`; `LayoutFrontendTest` guarda isso. O wordmark usa `font-brand` (Bricolage Grotesque 800 carregada via Bunny no `vite.config.js` e definida em `@theme inline` no `app.css`); não reintroduza o emoji 🍥 no cabeçalho. Os arquivos fonte em alta resolução (`Tomate Místico sem fundo.png`, `logo animedoro.png`) não são versionados; mantenha-os fora de `public/` para não servir arquivos pesados. A landing depende de `LoginShowcase` lazy e das classes `landing-backdrop`/`marquee`/`showcase-skeleton` no CSS; não adicione estilos inline sem o nonce da CSP.
+- **Navbar e histórico do dashboard:** o menu usa `md:flex-row`, `sm:flex-nowrap` e itens `shrink-0 whitespace-nowrap` para não quebrar em duas linhas no desktop; `LayoutFrontendTest` guarda isso (`assertSame(6, substr_count(..., 'whitespace-nowrap'))`, cuidado ao editar o layout). Sessões sem anime/capa no histórico usam o placeholder `data-thumbnail-placeholder` com `w-8 h-11` (mesmo tamanho da capa) e `aria-hidden="true"`; `DashboardTest` cobre.
 
 ---
 

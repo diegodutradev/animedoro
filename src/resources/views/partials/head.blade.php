@@ -2,6 +2,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Animedoro</title>
 
+<link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/tomate-mistico-32.png') }}?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/tomate-mistico-180.png') }}?v=2">
+
 @fonts
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 

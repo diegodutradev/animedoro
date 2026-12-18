@@ -1,3 +1,7 @@
+# Fontes em alta resolução da logo (assets otimizados ficam em public/images)
+/Tomate Místico sem fundo.png
+/logo animedoro.png
+
 *.log
 .DS_Store
 .env

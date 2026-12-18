@@ -19,14 +19,21 @@
           @endif
       @endif
       class="text-paper min-h-screen transition-colors duration-700 ease-in-out">
-    <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10">
+    <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10">
         <header class="mb-8 sm:mb-10 flex flex-col items-center gap-4 md:flex-row md:justify-between">
             <div class="text-center md:text-left">
-                <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight flex items-center justify-center md:justify-start gap-2">
-                    <span class="text-2xl sm:text-3xl">🍥</span> Animedoro
+                <h1 class="font-brand text-2xl sm:text-3xl font-extrabold tracking-[-0.035em] flex items-center justify-center md:justify-start gap-2 sm:gap-3">
+                    <img src="{{ asset('images/tomate-mistico.png') }}?v=2"
+                         srcset="{{ asset('images/tomate-mistico.png') }}?v=2 1x, {{ asset('images/tomate-mistico-256.png') }}?v=2 2x"
+                         alt=""
+                         aria-hidden="true"
+                         width="96"
+                         height="96"
+                         class="h-16 w-16 sm:h-24 sm:w-24 object-contain drop-shadow-[0_10px_24px_rgba(139,127,255,0.22)]">
+                    Animedoro
                 </h1>
                 @auth
-                    <p class="text-xs text-paper/40 mt-0.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
+                    <p class="text-xs sm:text-sm text-paper/50 mt-1.5">Olá, {{ explode(' ', auth()->user()->name)[0] }}</p>
                 @endauth
             </div>
             <nav class="flex max-w-full flex-wrap justify-center gap-1 bg-white/5 border border-white/10 rounded-full p-1 text-xs sm:flex-nowrap"
@@ -43,7 +50,7 @@
             </nav>
         </header>
 
-        <main>
+        <main class="mx-auto w-full max-w-[40rem]">
             {{ $slot }}
         </main>
     </div>
