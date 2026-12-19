@@ -12,7 +12,7 @@
                  aria-hidden="true"
                  width="112"
                  height="112"
-                 class="h-24 w-24 sm:h-28 sm:w-28 object-contain drop-shadow-[0_12px_28px_rgba(139,127,255,0.22)]">
+                 class="h-24 w-24 sm:h-28 sm:w-28 object-contain drop-shadow-[0_12px_28px_rgba(86,214,134,0.22)]">
             Animedoro
         </h1>
         {{ $slot }}

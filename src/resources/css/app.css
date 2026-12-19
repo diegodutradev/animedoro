@@ -8,12 +8,12 @@
  * trocados em tempo de execução sem depender do CDN do Tailwind.
  */
 :root {
-    --animedoro-ink: 12 12 20;
-    --animedoro-focus-deep: 25 18 51;
-    --animedoro-focus-glow: 139 127 255;
-    --animedoro-reward-deep: 46 21 8;
-    --animedoro-reward-glow: 255 178 56;
-    --animedoro-paper: 242 236 227;
+    --animedoro-ink: 10 13 30;
+    --animedoro-focus-deep: 19 27 67;
+    --animedoro-focus-glow: 86 214 134;
+    --animedoro-reward-deep: 48 15 22;
+    --animedoro-reward-glow: 255 196 61;
+    --animedoro-paper: 247 240 230;
 }
 
 @theme inline {
@@ -152,11 +152,14 @@
     background: rgb(var(--animedoro-reward-glow) / 0.35);
 }
 
+.episode-input,
 .reward-episode-input {
     appearance: textfield;
     -moz-appearance: textfield;
 }
 
+.episode-input::-webkit-outer-spin-button,
+.episode-input::-webkit-inner-spin-button,
 .reward-episode-input::-webkit-outer-spin-button,
 .reward-episode-input::-webkit-inner-spin-button {
     -webkit-appearance: none;

@@ -151,6 +151,26 @@ class DashboardRankingTest extends TestCase
         }
     }
 
+    public function test_podium_cards_have_hover_feedback_without_exposing_private_data(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00', 'UTC'));
+
+        $champion = User::factory()->create(['name' => 'Campeã Hover', 'email' => 'champion@example.com']);
+        $this->completedSession($champion, 'hard');
+        $viewer = User::factory()->create(['name' => 'Espectadora Hover', 'email' => 'viewer@example.com']);
+        $this->completedSession($viewer, 'easy');
+        $this->actingAs($viewer);
+
+        Livewire::test(Dashboard::class)
+            ->assertSeeHtml('data-podium-entry')
+            ->assertSeeHtml('hover:-translate-y-0.5')
+            ->assertSeeHtml('group-hover:scale-105')
+            ->assertSeeHtml('hover:shadow-focus-glow/10')
+            ->assertSeeHtml('hover:border-reward-glow/60')
+            ->assertDontSee('champion@example.com')
+            ->assertDontSee('viewer@example.com');
+    }
+
     private function completedSession(
         User $user,
         string $mode = 'hard',

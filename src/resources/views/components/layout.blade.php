@@ -29,7 +29,7 @@
                          aria-hidden="true"
                          width="96"
                          height="96"
-                         class="h-16 w-16 sm:h-24 sm:w-24 object-contain drop-shadow-[0_10px_24px_rgba(139,127,255,0.22)]">
+                         class="h-16 w-16 sm:h-24 sm:w-24 object-contain drop-shadow-[0_10px_24px_rgba(86,214,134,0.22)]">
                     Animedoro
                 </h1>
                 @auth

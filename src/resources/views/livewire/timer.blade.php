@@ -55,16 +55,16 @@
                 <div x-show="themeOpen" x-cloak @click.outside="themeOpen = false" x-transition
                      class="mt-2 inline-flex flex-wrap justify-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2">
                     <button @click="applyTheme('yugen'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#8B7FFF]"></span> Yūgen
+                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#56D686] to-[#FFC43D]"></span> Yūgen
                     </button>
                     <button @click="applyTheme('sakura'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#E8A0C4]"></span> Sakura
+                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#F492B8] to-[#FFC47A]"></span> Sakura
                     </button>
                     <button @click="applyTheme('ronin'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#FF4757]"></span> Ronin
+                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#FF604F] to-[#FFCE54]"></span> Ronin
                     </button>
                     <button @click="applyTheme('aurora'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#4FD1E8]"></span> Aurora
+                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#56D6BE] to-[#FFAA78]"></span> Aurora
                     </button>
                 </div>
             </div>
@@ -303,7 +303,7 @@
                                                min="1"
                                                @if ($maxEpisode) max="{{ $maxEpisode }}" @endif
                                                aria-label="Número do episódio assistido"
-                                               class="reward-episode-input w-12 border-0 bg-transparent p-0 text-center font-timer text-lg font-bold text-paper focus:outline-none focus:ring-0">
+                                               class="reward-episode-input w-14 border-0 bg-transparent p-0 text-center font-timer text-lg font-bold text-paper focus:outline-none focus:ring-0">
                                         <button type="button" wire:click="adjustEpisode(1)" aria-label="Aumentar episódio"
                                                 @disabled($maxEpisode && $currentEpisodeValue >= $maxEpisode)
                                                 class="flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30">+</button>

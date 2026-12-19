@@ -14,7 +14,7 @@
                  aria-hidden="true"
                  width="128"
                  height="128"
-                 class="h-18 w-18 object-contain drop-shadow-[0_12px_28px_rgba(139,127,255,0.28)] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-24 sm:w-24 lg:h-32 lg:w-32">
+                 class="h-18 w-18 object-contain drop-shadow-[0_12px_28px_rgba(86,214,134,0.28)] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-24 sm:w-24 lg:h-32 lg:w-32">
             Animedoro
         </a>
         <nav class="flex items-center gap-1 text-sm sm:gap-2" aria-label="Acesso">

@@ -67,4 +67,85 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString("bunny('Bricolage Grotesque'", $vite);
         $this->assertStringContainsString("--font-brand: 'Bricolage Grotesque'", $css);
     }
+
+    public function test_themes_use_the_tomato_mystic_palette(): void
+    {
+        $script = file_get_contents(resource_path('js/app.js'));
+        $css = file_get_contents(resource_path('css/app.css'));
+        $timer = file_get_contents(resource_path('views/livewire/timer.blade.php'));
+
+        $this->assertIsString($script);
+        $this->assertIsString($css);
+        $this->assertIsString($timer);
+
+        $this->assertStringContainsString(
+            "yugen: { name: 'Yūgen', ink: '10 13 30', focusDeep: '19 27 67', focusGlow: '86 214 134', rewardDeep: '48 15 22', rewardGlow: '255 196 61', paper: '247 240 230' }",
+            $script,
+        );
+        $this->assertStringContainsString('--animedoro-ink: 10 13 30;', $css);
+        $this->assertStringContainsString('--animedoro-focus-glow: 86 214 134;', $css);
+        $this->assertStringContainsString('--animedoro-reward-glow: 255 196 61;', $css);
+        $this->assertStringContainsString('--animedoro-paper: 247 240 230;', $css);
+
+        foreach (['sakura', 'ronin', 'aurora'] as $theme) {
+            $this->assertStringContainsString($theme.': { name:', $script);
+        }
+
+        $this->assertStringContainsString('from-[#56D686] to-[#FFC43D]', $timer);
+        $this->assertStringContainsString('from-[#F492B8] to-[#FFC47A]', $timer);
+        $this->assertStringContainsString('from-[#FF604F] to-[#FFCE54]', $timer);
+        $this->assertStringContainsString('from-[#56D6BE] to-[#FFAA78]', $timer);
+
+        foreach ([
+            'js/app.js',
+            'css/app.css',
+            'views/livewire/timer.blade.php',
+            'views/components/layout.blade.php',
+            'views/components/guest-layout.blade.php',
+            'views/login.blade.php',
+        ] as $file) {
+            $contents = file_get_contents(resource_path($file));
+
+            $this->assertIsString($contents);
+            $this->assertStringNotContainsString('#8B7FFF', $contents, $file);
+            $this->assertStringNotContainsString('139 127 255', $contents, $file);
+            $this->assertStringNotContainsString('139,127,255', $contents, $file);
+        }
+    }
+
+    public function test_logo_shadows_use_the_leaf_green_from_the_palette(): void
+    {
+        foreach ([
+            'views/components/layout.blade.php',
+            'views/components/guest-layout.blade.php',
+            'views/login.blade.php',
+        ] as $file) {
+            $contents = file_get_contents(resource_path($file));
+
+            $this->assertIsString($contents);
+            $this->assertStringContainsString('rgba(86,214,134,', $contents, $file);
+            $this->assertStringNotContainsString('rgba(139,127,255,', $contents, $file);
+        }
+    }
+
+    public function test_episode_inputs_fit_three_digit_numbers(): void
+    {
+        $library = file_get_contents(resource_path('views/livewire/anime-library.blade.php'));
+        $timer = file_get_contents(resource_path('views/livewire/timer.blade.php'));
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertIsString($library);
+        $this->assertIsString($timer);
+        $this->assertIsString($css);
+
+        $this->assertGreaterThanOrEqual(2, substr_count($library, 'episode-input w-16'));
+        $this->assertStringContainsString('w-20 rounded-lg', $library);
+        $this->assertStringContainsString('episode-select-mobile-', $library);
+        $this->assertStringContainsString('inputmode="numeric"', $library);
+        $this->assertStringNotContainsString('w-[4.5rem]', $library);
+        $this->assertStringNotContainsString('episode-input w-10', $library);
+        $this->assertStringContainsString('reward-episode-input w-14', $timer);
+        $this->assertStringContainsString('.episode-input::-webkit-outer-spin-button', $css);
+        $this->assertStringContainsString('.episode-input::-webkit-inner-spin-button', $css);
+    }
 }
