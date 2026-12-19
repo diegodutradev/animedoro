@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Avatar;
+use App\Notifications\VerifyEmail;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,5 +55,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function avatarUrl(): string
     {
         return ($this->avatar ?? Avatar::default())->url();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmail);
     }
 }

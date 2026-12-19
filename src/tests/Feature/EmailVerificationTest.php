@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Register;
 use App\Models\Anime;
 use App\Models\User;
+use App\Notifications\VerifyEmail as BrandedVerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Livewire\Drawer\Utils;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
@@ -34,6 +39,73 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($user)->get($url)->assertRedirect('/');
 
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_registration_sends_the_branded_verification_email(): void
+    {
+        Notification::fake();
+        RateLimiter::clear('register:'.request()->ip());
+
+        Livewire::test(Register::class)
+            ->set('name', 'Marina Sato')
+            ->set('email', 'marina.nova@example.com')
+            ->set('password', 'senha-segura-123')
+            ->set('password_confirmation', 'senha-segura-123')
+            ->call('register')
+            ->assertRedirect('/email/verify');
+
+        $user = User::where('email', 'marina.nova@example.com')->sole();
+
+        Notification::assertSentTo($user, BrandedVerifyEmail::class);
+    }
+
+    public function test_the_verification_email_uses_the_branded_layout_and_signed_link(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Marina <script>alert(1)</script> Sato',
+            'email' => 'marina@example.com',
+            'email_verified_at' => null,
+        ]);
+
+        $mail = (new BrandedVerifyEmail)->toMail($user);
+
+        $this->assertSame('Confirme seu e-mail no Animedoro', $mail->subject);
+        $this->assertIsArray($mail->view);
+        $this->assertSame('emails.verify-email', $mail->view['html']);
+        $this->assertSame('emails.verify-email-text', $mail->view['text']);
+
+        $html = $mail->render();
+
+        $this->assertStringContainsString(
+            'Falta só confirmar seu e-mail, Marina &lt;script&gt;alert(1)&lt;/script&gt; Sato.',
+            $html
+        );
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('Conta criada', $html);
+        $this->assertStringContainsString('Confirmar meu e-mail', $html);
+        $this->assertStringContainsString('O que você desbloqueia', $html);
+        $this->assertStringContainsString('O link é válido por 60 minutos.', $html);
+        $this->assertStringContainsString('data:image/png;base64,', $html);
+        $this->assertStringContainsString('/email/verify/'.$user->id.'/', $html);
+
+        $text = view($mail->view['text'], $mail->viewData)->render();
+
+        $this->assertStringContainsString(
+            'Olá, Marina <script>alert(1)</script> Sato!',
+            $text
+        );
+        $this->assertStringContainsString('/email/verify/'.$user->id.'/', $text);
+        $this->assertStringContainsString('signature=', $text);
+        $this->assertStringNotContainsString('&amp;', $text);
+        $this->assertStringNotContainsString('&lt;', $text);
+
+        preg_match('/href="([^"]*\/email\/verify\/[^"]+)"/', $html, $matches);
+
+        $this->assertNotEmpty($matches);
+        $verificationUrl = html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $this->actingAs($user)->get($verificationUrl)->assertRedirect('/');
         $this->assertNotNull($user->fresh()->email_verified_at);
     }
 
