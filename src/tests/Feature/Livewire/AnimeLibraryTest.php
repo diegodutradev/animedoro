@@ -111,6 +111,11 @@ class AnimeLibraryTest extends TestCase
 
         Livewire::test(AnimeLibrary::class)
             ->assertSeeHtml('aria-label="Detalhes do anime"')
+            ->assertSeeHtml('data-anime-details')
+            ->assertSeeHtml('x-text="selectedAnime.status_label"')
+            ->assertSeeHtml('x-text="selectedAnime.current_episode"')
+            ->assertSeeHtml('x-text="selectedAnime.progress !== null')
+            ->assertSeeHtml('Sinopse')
             ->assertSeeHtml('episode-input w-16')
             ->assertSeeHtml('episode-select-mobile-'.$anime->id)
             ->assertSeeHtml('inputmode="numeric"')
