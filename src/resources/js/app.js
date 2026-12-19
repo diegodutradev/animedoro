@@ -1,8 +1,10 @@
+// Paletas ancoradas nas cores do Tomate Místico: azul-marinho do contorno,
+// verde das folhas, vermelho do tomate, dourado dos detalhes e creme.
 const themes = {
-    yugen: { name: 'Yūgen', ink: '12 12 20', focusDeep: '25 18 51', focusGlow: '139 127 255', rewardDeep: '46 21 8', rewardGlow: '255 178 56', paper: '242 236 227' },
-    sakura: { name: 'Sakura', ink: '20 12 18', focusDeep: '43 17 48', focusGlow: '232 160 196', rewardDeep: '51 16 24', rewardGlow: '255 122 147', paper: '247 237 242' },
-    ronin: { name: 'Ronin', ink: '10 10 12', focusDeep: '26 20 20', focusGlow: '196 83 74', rewardDeep: '43 13 13', rewardGlow: '255 71 87', paper: '237 234 230' },
-    aurora: { name: 'Aurora', ink: '8 17 26', focusDeep: '13 36 56', focusGlow: '79 209 232', rewardDeep: '26 13 56', rewardGlow: '184 79 232', paper: '232 244 248' },
+    yugen: { name: 'Yūgen', ink: '10 13 30', focusDeep: '19 27 67', focusGlow: '86 214 134', rewardDeep: '48 15 22', rewardGlow: '255 196 61', paper: '247 240 230' },
+    sakura: { name: 'Sakura', ink: '18 12 26', focusDeep: '54 20 48', focusGlow: '244 146 184', rewardDeep: '58 18 30', rewardGlow: '255 196 122', paper: '250 240 244' },
+    ronin: { name: 'Ronin', ink: '14 10 16', focusDeep: '42 15 20', focusGlow: '255 96 79', rewardDeep: '36 22 10', rewardGlow: '255 206 84', paper: '246 238 228' },
+    aurora: { name: 'Aurora', ink: '7 15 28', focusDeep: '10 35 56', focusGlow: '86 214 190', rewardDeep: '30 17 54', rewardGlow: '255 170 120', paper: '236 245 246' },
 };
 
 window.THEMES = themes;

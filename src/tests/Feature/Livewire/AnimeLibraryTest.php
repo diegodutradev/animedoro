@@ -95,4 +95,30 @@ class AnimeLibraryTest extends TestCase
         $this->assertSame(Anime::STATUS_PLAN_TO_WATCH, $anime->status);
         $this->assertSame(0, $anime->current_episode);
     }
+
+    public function test_library_renders_redesigned_controls_and_saves_three_digit_episodes(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $anime = Anime::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Anime Longo',
+            'status' => Anime::STATUS_WATCHING,
+            'current_episode' => 98,
+            'total_episodes' => 120,
+        ]);
+
+        Livewire::test(AnimeLibrary::class)
+            ->assertSeeHtml('aria-label="Detalhes do anime"')
+            ->assertSeeHtml('episode-input w-16')
+            ->assertSeeHtml('episode-select-mobile-'.$anime->id)
+            ->assertSeeHtml('inputmode="numeric"')
+            ->assertSeeHtml('aria-pressed="true"')
+            ->call('updateEpisode', $anime->id, 105)
+            ->assertHasNoErrors()
+            ->assertSeeHtml('value="105"');
+
+        $this->assertSame(105, $anime->fresh()->current_episode);
+    }
 }

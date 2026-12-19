@@ -183,8 +183,18 @@
                     </div>
                     <div class="grid grid-cols-3 gap-2">
                         @foreach ($monthlyRanking->podium as $entry)
-                            <div class="rounded-xl border p-2.5 sm:p-3 text-center transition-colors {{ $entry->userId === (int) auth()->id() ? 'border-focus-glow/40 bg-focus-deep/40' : 'border-white/10 bg-white/5' }}">
-                                <p class="font-timer text-lg font-bold leading-none {{ $entry->position === 1 ? 'text-reward-glow' : 'text-paper/60' }}">
+                            @php
+                                $podiumIsMe = $entry->userId === (int) auth()->id();
+                                $podiumIsChampion = $entry->position === 1;
+                                $podiumHover = $podiumIsMe
+                                    ? 'border-focus-glow/40 bg-focus-deep/40 hover:border-focus-glow/70 hover:bg-focus-deep/55 hover:shadow-focus-glow/10'
+                                    : ($podiumIsChampion
+                                        ? 'border-reward-glow/30 bg-reward-glow/[0.06] hover:border-reward-glow/60 hover:bg-reward-glow/10 hover:shadow-reward-glow/15'
+                                        : 'border-white/10 bg-white/5 hover:border-white/25 hover:bg-white/10 hover:shadow-black/25');
+                            @endphp
+                            <div data-podium-entry
+                                 class="group rounded-xl border p-2.5 sm:p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg {{ $podiumHover }}">
+                                <p class="font-timer text-lg font-bold leading-none transition-transform duration-200 group-hover:scale-105 {{ $podiumIsChampion ? 'text-reward-glow' : 'text-paper/60' }}">
                                     {{ $entry->position }}º
                                 </p>
                                 <img src="{{ $entry->avatar->url() }}"
@@ -192,9 +202,9 @@
                                      loading="lazy"
                                      width="96"
                                      height="96"
-                                     class="mx-auto mt-2.5 h-14 w-14 sm:h-24 sm:w-24 rounded-full object-cover ring-2 {{ $entry->position === 1 ? 'ring-reward-glow/70 shadow-lg shadow-reward-glow/25' : 'ring-white/15' }}">
+                                     class="mx-auto mt-2.5 h-14 w-14 sm:h-24 sm:w-24 rounded-full object-cover ring-2 transition-transform duration-200 group-hover:scale-105 {{ $podiumIsChampion ? 'ring-reward-glow/70 shadow-lg shadow-reward-glow/25' : 'ring-white/15' }}">
                                 <p class="text-xs font-semibold truncate mt-2.5" title="{{ $entry->name }}">{{ $entry->name }}</p>
-                                @if ($entry->userId === (int) auth()->id())
+                                @if ($podiumIsMe)
                                     <p class="text-[10px] text-focus-glow">você</p>
                                 @endif
                                 <p class="font-timer text-sm font-bold text-reward-glow mt-1">{{ $entry->points }} <span class="text-[10px] font-normal text-paper/40">pts</span></p>
