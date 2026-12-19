@@ -18,47 +18,93 @@
          x-transition.opacity>
         <div @click.outside="selectedAnime = null" x-transition
              role="dialog" aria-modal="true" aria-label="Detalhes do anime"
-             class="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl border border-focus-glow/25 bg-ink shadow-2xl shadow-black/60">
+             data-anime-details
+             class="relative max-h-[88vh] w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-3xl border border-focus-glow/25 bg-ink shadow-2xl shadow-black/60">
             <template x-if="selectedAnime">
-                <div class="p-5 sm:p-6">
-                    <div class="flex gap-4">
-                        <img :src="selectedAnime.image_url" x-show="selectedAnime.image_url"
-                             alt=""
-                             class="aspect-[2/3] w-24 shrink-0 rounded-xl object-cover shadow-lg shadow-black/40 ring-1 ring-white/10 sm:w-28">
-                        <div x-show="!selectedAnime.image_url"
-                             class="flex aspect-[2/3] w-24 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/25 text-[10px] text-paper/30 sm:w-28">
-                            Sem capa
+                <div>
+                    {{-- Hero: capa desfocada ao fundo, pôster, status e progresso --}}
+                    <div class="relative overflow-hidden">
+                        <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+                            <img :src="selectedAnime.image_url" x-show="selectedAnime.image_url" alt=""
+                                 class="h-full w-full scale-110 object-cover opacity-30 blur-2xl">
+                            <div class="absolute inset-0 bg-gradient-to-b from-ink/20 via-ink/75 to-ink"></div>
                         </div>
-                        <div class="flex min-w-0 flex-col justify-center">
-                            <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-focus-glow/80">Detalhes do anime</p>
-                            <p class="mt-1 font-display text-xl font-bold leading-snug" x-text="selectedAnime.title"></p>
+
+                        <div class="relative p-5 sm:p-6">
+                            <div class="flex items-start gap-4">
+                                <img :src="selectedAnime.image_url" x-show="selectedAnime.image_url" alt=""
+                                     class="aspect-[2/3] w-24 shrink-0 rounded-xl object-cover shadow-xl shadow-black/50 ring-1 ring-white/15 sm:w-28">
+                                <div x-show="!selectedAnime.image_url"
+                                     class="flex aspect-[2/3] w-24 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/25 text-[10px] text-paper/30 sm:w-28">
+                                    Sem capa
+                                </div>
+
+                                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                                    <span class="inline-flex w-fit rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                          :class="selectedAnime.status_pill"
+                                          x-text="selectedAnime.status_label"></span>
+                                    <h3 class="font-display text-xl font-bold leading-snug sm:text-2xl" x-text="selectedAnime.title"></h3>
+                                    <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-focus-glow/80">Detalhes do anime</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 backdrop-blur-sm">
+                                <svg class="h-10 w-10 shrink-0 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
+                                    <circle cx="20" cy="20" r="16" stroke-width="4" fill="none" class="stroke-white/10" />
+                                    <circle cx="20" cy="20" r="16" stroke-width="4" fill="none" stroke-linecap="round"
+                                            class="stroke-focus-glow transition-all duration-500"
+                                            stroke-dasharray="100.53"
+                                            :stroke-dashoffset="100.53 * (1 - (selectedAnime.progress ?? 0))" />
+                                </svg>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wider text-paper/40">Progresso</p>
+                                    <p class="mt-0.5 text-sm font-semibold">
+                                        <span x-text="selectedAnime.current_episode"></span>
+                                        <span class="text-paper/35">/</span>
+                                        <span x-text="selectedAnime.total_episodes ?? '?'"></span>
+                                        <span class="ml-1 text-xs font-normal text-paper/45">episódios</span>
+                                    </p>
+                                </div>
+                                <span class="font-timer text-sm font-bold text-focus-glow"
+                                      x-text="selectedAnime.progress !== null ? Math.round(selectedAnime.progress * 100) + '%' : '—'"></span>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="mb-5 mt-5 grid grid-cols-2 gap-2.5">
-                        <div x-show="selectedAnime.studio" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                            <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Estúdio</p>
-                            <p class="truncate text-sm font-semibold text-paper" x-text="selectedAnime.studio"></p>
+                    {{-- Ficha técnica e sinopse --}}
+                    <div class="px-5 pb-5 sm:px-6 sm:pb-6">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            <div x-show="selectedAnime.studio" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Estúdio</p>
+                                <p class="truncate text-sm font-semibold text-paper" x-text="selectedAnime.studio"></p>
+                            </div>
+                            <div x-show="selectedAnime.release_date" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Lançamento</p>
+                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.release_date"></p>
+                            </div>
+                            <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Episódios</p>
+                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.total_episodes ?? '?'"></p>
+                            </div>
+                            <div x-show="selectedAnime.score" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Nota</p>
+                                <p class="text-sm font-semibold text-paper" x-text="selectedAnime.score"></p>
+                            </div>
                         </div>
-                        <div x-show="selectedAnime.release_date" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                            <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Lançamento</p>
-                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.release_date"></p>
-                        </div>
-                        <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                            <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Episódios</p>
-                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.total_episodes ?? '?'"></p>
-                        </div>
-                        <div x-show="selectedAnime.score" class="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                            <p class="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Nota</p>
-                            <p class="text-sm font-semibold text-paper" x-text="selectedAnime.score"></p>
+
+                        <div class="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-focus-glow/75">Sinopse</p>
+                            <p class="mt-1.5 text-sm leading-relaxed text-paper/70" x-text="selectedAnime.synopsis || 'Sem sinopse disponível.'"></p>
                         </div>
                     </div>
 
-                    <p class="text-sm leading-relaxed text-paper/70" x-text="selectedAnime.synopsis || 'Sem sinopse disponível.'"></p>
-                    <button @click="selectedAnime = null"
-                            class="mt-6 w-full rounded-full bg-reward-glow px-5 py-2.5 font-display text-sm font-semibold text-ink transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-reward-glow/25 sm:w-auto">
-                        Fechar
-                    </button>
+                    <div class="sticky bottom-0 flex items-center justify-between gap-3 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur sm:px-6">
+                        <p class="hidden text-[11px] text-paper/35 sm:block">Pressione Esc para fechar</p>
+                        <button type="button" @click="selectedAnime = null"
+                                class="ml-auto w-full rounded-full bg-reward-glow px-5 py-2.5 font-display text-sm font-semibold text-ink transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-reward-glow/25 sm:w-auto">
+                            Fechar
+                        </button>
+                    </div>
                 </div>
             </template>
         </div>
@@ -156,7 +202,12 @@
                     $animeDetails = [
                         'title' => $anime->title,
                         'image_url' => $anime->image_url,
+                        'current_episode' => $current,
                         'total_episodes' => $totalEpisodes,
+                        'progress' => $progress,
+                        'status' => $anime->status,
+                        'status_label' => $statusLabel,
+                        'status_pill' => $statusPill,
                         'synopsis' => $anime->synopsis,
                         'studio' => $anime->studio,
                         'release_date' => $anime->release_date,
