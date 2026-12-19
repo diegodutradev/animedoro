@@ -21,7 +21,7 @@
             Entrar
         </button>
         <p class="text-sm text-paper/50 text-center">
-            Não tem conta? <a href="/register" class="text-focus-glow hover:underline">Cadastre-se</a>
+            Não tem conta? <a href="{{ route('home') }}#criar-conta" class="text-focus-glow hover:underline">Cadastre-se</a>
         </p>
     </form>
 </div>

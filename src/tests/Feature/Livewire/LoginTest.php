@@ -41,6 +41,13 @@ class LoginTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_the_login_form_links_to_the_registration_section_on_the_landing(): void
+    {
+        Livewire::test(Login::class)
+            ->assertSee(route('home').'#criar-conta', false)
+            ->assertSee('Cadastre-se');
+    }
+
     public function test_login_is_rate_limited_after_five_failed_attempts(): void
     {
         $user = User::factory()->create(['password' => Hash::make('senha-correta')]);

@@ -46,23 +46,23 @@ class LayoutFrontendTest extends TestCase
     {
         $layout = file_get_contents(resource_path('views/components/layout.blade.php'));
         $guestLayout = file_get_contents(resource_path('views/components/guest-layout.blade.php'));
-        $login = file_get_contents(resource_path('views/login.blade.php'));
+        $landing = file_get_contents(resource_path('views/landing.blade.php'));
         $vite = file_get_contents(base_path('vite.config.js'));
         $css = file_get_contents(resource_path('css/app.css'));
 
         $this->assertIsString($layout);
         $this->assertIsString($guestLayout);
-        $this->assertIsString($login);
+        $this->assertIsString($landing);
         $this->assertIsString($vite);
         $this->assertIsString($css);
 
         $this->assertStringContainsString('font-brand', $layout);
         $this->assertStringContainsString('font-brand', $guestLayout);
-        $this->assertStringContainsString('font-brand', $login);
+        $this->assertStringContainsString('font-brand', $landing);
         $this->assertStringContainsString('h-16 w-16 sm:h-24 sm:w-24', $layout);
         $this->assertStringContainsString('h-24 w-24 sm:h-28 sm:w-28', $guestLayout);
-        $this->assertStringContainsString('h-18 w-18', $login);
-        $this->assertStringContainsString('lg:h-32 lg:w-32', $login);
+        $this->assertStringContainsString('h-18 w-18', $landing);
+        $this->assertStringContainsString('lg:h-32 lg:w-32', $landing);
 
         $this->assertStringContainsString("bunny('Bricolage Grotesque'", $vite);
         $this->assertStringContainsString("--font-brand: 'Bricolage Grotesque'", $css);
@@ -102,7 +102,7 @@ class LayoutFrontendTest extends TestCase
             'views/livewire/timer.blade.php',
             'views/components/layout.blade.php',
             'views/components/guest-layout.blade.php',
-            'views/login.blade.php',
+            'views/landing.blade.php',
         ] as $file) {
             $contents = file_get_contents(resource_path($file));
 
@@ -118,7 +118,7 @@ class LayoutFrontendTest extends TestCase
         foreach ([
             'views/components/layout.blade.php',
             'views/components/guest-layout.blade.php',
-            'views/login.blade.php',
+            'views/landing.blade.php',
         ] as $file) {
             $contents = file_get_contents(resource_path($file));
 

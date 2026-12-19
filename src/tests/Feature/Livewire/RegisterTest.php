@@ -67,6 +67,13 @@ class RegisterTest extends TestCase
         $this->assertSame(Avatar::from('12'), $user->fresh()->avatar);
     }
 
+    public function test_the_register_form_links_existing_users_to_login(): void
+    {
+        Livewire::test(Register::class)
+            ->assertSee(route('login'), false)
+            ->assertSee('Já tem conta?');
+    }
+
     public function test_registration_requires_a_unique_email(): void
     {
         User::factory()->create(['email' => 'existente@example.com']);
