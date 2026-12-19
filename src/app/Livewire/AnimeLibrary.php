@@ -22,8 +22,15 @@ class AnimeLibrary extends Component
     #[Url(as: 'status')]
     public string $statusFilter = '';
 
+    // O filtro vem da URL/ações do cliente: só aceite status conhecidos.
+    public function mount(): void
+    {
+        $this->statusFilter = $this->sanitizeStatusFilter($this->statusFilter);
+    }
+
     public function updatedStatusFilter(): void
     {
+        $this->statusFilter = $this->sanitizeStatusFilter($this->statusFilter);
         $this->resetPage();
     }
 
@@ -68,5 +75,10 @@ class AnimeLibrary extends Component
         return view('livewire.anime-library', [
             'animes' => $animes->paginate($this->statusFilter ?: null),
         ]);
+    }
+
+    private function sanitizeStatusFilter(string $status): string
+    {
+        return in_array($status, Anime::STATUSES, true) ? $status : '';
     }
 }
