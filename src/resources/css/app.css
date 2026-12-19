@@ -39,7 +39,7 @@
     transition: stroke-dashoffset 1s linear, stroke 500ms ease;
 }
 
-/* Landing pública de /login */
+/* Landing pública de / */
 .landing-backdrop {
     position: fixed;
     inset: 0;

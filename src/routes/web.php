@@ -1,11 +1,25 @@
 <?php
 
+use App\Http\Middleware\EnsureVerifiedForHomeActions;
+use App\Http\Middleware\ServeLandingToGuests;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
+// A raiz mostra a landing pública para visitantes (com cadastro em destaque) e
+// o timer para usuários verificados. `EnsureVerifiedForHomeActions` entra na
+// lista persistente do Livewire em AppServiceProvider para barrar snapshots
+// antigos de usuários não verificados sem bloquear o cadastro guest.
+Route::view('/', 'home')
+    ->middleware([ServeLandingToGuests::class, EnsureVerifiedForHomeActions::class])
+    ->name('home');
+
+// Usuários existentes entram por aqui; o cadastro fica na landing (`/#criar-conta`).
 Route::view('/login', 'login')->middleware('guest')->name('login');
-Route::view('/register', 'register')->middleware('guest')->name('register');
+
+Route::get('/register', function () {
+    return redirect(url('/').'#criar-conta');
+})->middleware('guest')->name('register');
 
 Route::view('/forgot-password', 'forgot-password')
     ->middleware('guest')
@@ -44,7 +58,6 @@ Route::post('/email/verification-notification', function () {
 Route::view('/perfil', 'profile')->middleware('auth')->name('profile');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('/', 'home');
     Route::view('/animes', 'animes');
     Route::view('/dashboard', 'dashboard');
     Route::view('/ranking', 'ranking');

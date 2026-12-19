@@ -130,8 +130,10 @@ class TimerTitleTest extends TestCase
 
     public function test_guest_pages_do_not_render_active_focus_state(): void
     {
-        $this->get('/login')
-            ->assertOk()
-            ->assertDontSee('data-focus-active', false);
+        foreach (['/', '/login'] as $path) {
+            $this->get($path)
+                ->assertOk()
+                ->assertDontSee('data-focus-active', false);
+        }
     }
 }

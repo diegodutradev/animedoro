@@ -9,7 +9,7 @@ class SecurityHeadersTest extends TestCase
 {
     public function test_security_headers_are_sent_on_every_web_response(): void
     {
-        $response = $this->get('/login')->assertOk();
+        $response = $this->get('/')->assertOk();
 
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('X-Frame-Options', 'DENY');
@@ -34,8 +34,8 @@ class SecurityHeadersTest extends TestCase
 
     public function test_the_csp_nonce_changes_between_requests(): void
     {
-        $first = $this->nonceFrom($this->get('/login'));
-        $second = $this->nonceFrom($this->get('/login'));
+        $first = $this->nonceFrom($this->get('/'));
+        $second = $this->nonceFrom($this->get('/'));
 
         $this->assertNotSame('', $first);
         $this->assertNotSame($first, $second);
@@ -43,7 +43,7 @@ class SecurityHeadersTest extends TestCase
 
     public function test_pages_do_not_reference_external_cdns(): void
     {
-        $html = $this->get('/login')->assertOk()->getContent();
+        $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertStringNotContainsString('cdn.tailwindcss.com', $html);
         $this->assertStringNotContainsString('fonts.googleapis.com', $html);
