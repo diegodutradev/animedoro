@@ -50,11 +50,14 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 </p>
 <p align="center">
   <img src="docs/screenshots/ranking-geral.png" alt="Ranking geral de todos os tempos com pontuação acumulada e destaque para o usuário" width="48%">
-  <img src="docs/screenshots/perfil.png" alt="Perfil com dados básicos, troca de e-mail, senha e privacidade dos rankings" width="48%">
+  <img src="docs/screenshots/perfil.png" alt="Perfil com avatar, dados básicos, troca de e-mail, senha e privacidade dos rankings" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/email-verificacao.png" alt="E-mail de verificação do Animedoro com logo Tomate Místico, botão dourado e link assinado" width="96%">
 </p>
 
-> Capturas reais do app local com dados de demonstração (capas via AniList).
-> As imagens ficam em `docs/screenshots/` e são versionadas junto do README.
+> Capturas reais do app local com dados de demonstração (capas via AniList), todas padronizadas em **1281 × 1220 px**.
+> As imagens ficam em `docs/screenshots/` e são versionadas junto do README. O e-mail foi capturado no Mailpit local com a logo embutida e o link assinado de verificação.
 
 ---
 
@@ -98,6 +101,7 @@ Mais do que um app funcional, este projeto foi construído como **vitrine de eng
 - **Dashboard:** transforma o progresso em gamificação: mostra a **posição do usuário nos rankings mensal e geral** com avatar, pontos e minutos focados, barra de progresso e frase motivacional (quanto falta em pontos/minutos para alcançar a posição acima, para entrar no top 50 ou a vantagem de quem lidera), pódio das três primeiras colocações do mês com avatar, hover com elevação/destaque por contexto e CTAs de foco/ranking. Também exibe tempo total de foco, episódios assistidos, animes concluídos (removidos não contam), taxa de conclusão (concluídas × canceladas) e histórico paginado com duração, data e anime vinculado (o título de um anime removido é preservado no histórico). Quem desativou os rankings vê o aviso de opt-out sem posição nem pódio, e contas novas veem estados vazios com convite para iniciar o primeiro bloco.
 - **Rankings mensal e geral:** a página `/ranking` tem abas **Mensal** e **Geral** (todos os tempos), com top 50 + posição do usuário em cada período, exibindo avatar, nome, pontos e minutos focados. Pontos = sessão concluída (Easy 1, Hard 2) + 1 por episódio reivindicado; canceladas não pontuam. O mensal usa o mês de São Paulo e o desempate usa minutos focados em sessões concluídas; o geral soma todo o histórico e mantém quem não pontuou no mês atual. Participam apenas contas verificadas que não desativaram a privacidade dos rankings; cada período tem cache de 5 minutos e o opt-out, a troca de avatar ou de nome invalidam os dois na hora.
 - **Multi-tenancy & Verificação:** Isolamento total de dados por usuário e acesso protegido por verificação de e-mail obrigatória (testável localmente via Mailpit).
+- **E-mail de verificação com a identidade visual:** o link de confirmação (cadastro, reenvio e troca de e-mail) chega em um e-mail transacional próprio com a logo **Tomate Místico** embutida via CID, paleta navy/creme/verde-folha/dourado, CTA dourado, resumo do que a conta desbloqueia, link alternativo e versão em texto puro. A notificação (`App\Notifications\VerifyEmail`) estende a do Laravel para preservar o link assinado com validade de 60 minutos e os callbacks de verificação.
 - **Conta & recuperação:** Login com "Esqueceu a senha?", envio de link por e-mail e redefinição com token de uso único, throttle e resposta genérica que não revela se o e-mail existe.
 - **Auditoria & observabilidade:** Transições de domínio (foco, recompensa e animes) gravam `audit_logs` de forma best-effort, e cada requisição recebe um `X-Request-Id` também injetado no contexto dos logs.
 - **Perfil & privacidade:** edição de nome, escolha de avatar entre 21 opções sem upload, troca de e-mail com senha atual e nova verificação, troca de senha com revogação das outras sessões (`AuthenticateSession` + `logoutOtherDevices`) e opt-out dos rankings. A troca de avatar invalida o cache dos rankings na hora e é auditada sem gravar e-mail, senha ou hash.
@@ -338,7 +342,7 @@ e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **237 testes / 1332 asserções**:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **239 testes / 1356 asserções**:
 
 ```bash
 docker compose exec app php artisan test
@@ -348,10 +352,10 @@ docker compose exec app php artisan test
 | :--- | :--- | :--- |
 | **Unit / UseCases** | PHPUnit + Mockery | Regra de negócio isolada sem banco: timer (iniciar, pausar, retomar, cancelar, concluir, vincular episódio, pular recompensa), modos Easy/Hard (duração e pontos), transições de status e episódio, busca, elegibilidade, dashboard e resumo de ranking (`RankingMomentum`: posição, alvo, gaps de pontos/minutos, líder, fora do top 50, opt-out e pódio). |
 | **Unit / Services** | `Http::fake()` | `AniListApiService`: sucesso, erro HTTP e falha de conexão sem acessar a internet, além de cache de sucesso (12h) e de falha (5 min) das capas da vitrine. |
-| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado, reset de senha, perfil (avatar/e-mail/senha/ranking), catálogo de 21 avatares com assets locais (`AvatarTest`), sorteio no cadastro e allowlist invalidando cache, e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50, avatares e cache em store `database` sem objetos). |
+| **Feature / DB** | `RefreshDatabase` | Soma real de tempo focado em SQL, métricas com soft delete, restauração de anime removido, isolamento entre usuários, auditoria, request ID, acesso à home, verificação de e-mail com link assinado e notificação própria em HTML/texto (cadastro, logo embutida, assunto, escape de nome e URL assinada), reset de senha, perfil (avatar/e-mail/senha/ranking), catálogo de 21 avatares com assets locais (`AvatarTest`), sorteio no cadastro e allowlist invalidando cache, e rankings mensal e geral (pontos, bordas do mês de São Paulo, acumulação histórica, opt-out, desempate, top 50, avatares e cache em store `database` sem objetos). |
 | **Feature / UI & guardas** | `Livewire::test()` + inspeção de assets | Fluxos completos nos componentes `Timer`, `Leaderboard`, `Profile`, `Dashboard`, `Register`, `Login`, `ForgotPassword` e `ResetPassword`; landing pública e lazy loading sem chamar AniList no primeiro GET (`LoginLandingTest`, `LoginShowcaseTest`), galeria de capas com escape de títulos, dashboard com rankings mensal/geral, líder, fora do top 50, opt-out, estados vazios, cache `database`, avatares no pódio/resumo e privacidade (`DashboardRankingTest`), placeholder de capa no histórico (`DashboardTest`), hover do pódio sem vazar dados privados (`DashboardRankingTest`), navbar em linha única, logo/favicon/fonte da marca, paleta dos 4 temas, sombras da logo em verde e inputs de episódio para 3 dígitos (`LayoutFrontendTest`), biblioteca repaginada com card informativo (capa, status, progresso, sinopse e bindings do modal) e episódio de 3 dígitos (`AnimeLibraryTest`), título global do timer nas 5 páginas autenticadas com estado pausado/isolamento (`TimerTitleTest`), modal de recompensa com capas, fallback da sugestão, troca de anime, limites de episódio e guarda fora de `awaiting_reward` (`TimerTest`), headers/CSP, índices, isolamento e regressão do cleanup do timer no Alpine (`destroy()`). |
 
-Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para o reset de senha e asserções estritas com `Mockery::on()`.
+Técnicas aplicadas: `Carbon::setTestNow()` para congelar o tempo e testar matemática de pausas de forma determinística, `Event::fake()` para validar disparo de eventos de verificação, `Notification::fake()` para a notificação de verificação no cadastro e o reset de senha, e asserções estritas com `Mockery::on()`.
 
 > **Destaque:** A comparação estrita em `Mockery::on()` durante os testes revelou na prática um bug sutil em que `diffInSeconds()` retornava `float` em vez de `int`.
 
@@ -392,6 +396,8 @@ O ambiente de desenvolvimento é **local-only**; a stack de produção/VPS está
 - [x] **Avatares:** catálogo fechado de 21 avatares (`App\Domain\Avatar`), sorteio na criação, troca no perfil em grade visual sem upload, exibição no cabeçalho, dashboard (resumo e pódio) e ranking, validação de allowlist no servidor, auditoria e invalidação imediata do cache (`leaderboard:v3:`). Testes: `AvatarTest`, `RegisterTest`, `ProfileTest`, `LeaderboardTest` e `DashboardRankingTest`.
 - [x] **Polimento visual:** pódio do mês com hover, repaginação de "Meus animes" (busca, filtros em pills, cards com progresso, card informativo com capa/status/progresso/sinopse e estado vazio), campos de episódio com espaço para 3 dígitos (desktop e mobile) e paleta dos 4 temas alinhada à logo Tomate Místico, com testes de regressão. Capturas em `docs/screenshots/` recapturadas em 18/12/2026.
 - [x] **Vitrine:** capturas reais em `docs/screenshots/` (landing, timer, foco, recompensa, biblioteca, dashboard, ranking mensal, ranking geral e perfil), recapturadas em 18/12/2026 com a nova identidade visual, a paleta alinhada à logo e os avatares nas telas autenticadas (logo maior, wordmark Bricolage, landing editorial, navbar em linha única e avatares no header/dashboard/ranking/perfil), além do preview no README e do guia de deploy consolidado.
+- [x] **E-mail de verificação visual:** notificação própria (`App\Notifications\VerifyEmail`) em HTML e texto puro com logo Tomate Místico embutida via CID, paleta e wordmark do app, CTA dourado, resumo de recursos, link alternativo e aviso de segurança; `User::sendEmailVerificationNotification()` passa a usá-la, preservando o link assinado de 60 minutos e os callbacks do Laravel. Testes em `EmailVerificationTest`: envio no cadastro, assunto, view HTML/texto, logo embutida, escape do nome e verificação pelo link renderizado.
+- [x] **Vitrine padronizada:** todos os prints de `docs/screenshots/` (incluindo `email-verificacao.png`) recapturados em 19/12/2026 no mesmo viewport **1281 × 1220 px**, com landing e ranking completos, tema Yūgen e sessão temporária de foco/recompensa removida do banco ao final; preview do README reorganizado com landing e e-mail em destaque e as demais telas em pares.
 - [ ] **Publicação em produção:** Contratar Hostinger KVM 1 + domínio, preencher `.env.prod`, ativar `DEPLOY_ENABLED=true` e validar o deploy automático na VPS.
 - [ ] **Customização & Conta:** Duração de foco configurável além dos modos Easy/Hard e tela de conta.
 - [ ] **Cobertura Frontend:** Ampliar os testes Livewire de `AnimeLibrary` e dos fluxos de paginação além das regressões atuais.
