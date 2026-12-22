@@ -35,6 +35,24 @@
     display: none !important;
 }
 
+.app-scroll-lock {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+.app-shell {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+.safe-bottom {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+
 .timer-ring {
     transition: stroke-dashoffset 1s linear, stroke 500ms ease;
 }

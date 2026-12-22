@@ -35,7 +35,7 @@ class LoginLandingTest extends TestCase
             ->assertSee('images/tomate-mistico.png')
             ->assertSee('images/tomate-mistico-256.png')
             ->assertSee('font-brand', false)
-            ->assertSee('h-18 w-18', false)
+            ->assertSee('h-14 w-14', false)
             ->assertSeeLivewire(Register::class)
             ->assertDontSeeLivewire(Login::class)
             ->assertDontSee('data-focus-active', false);

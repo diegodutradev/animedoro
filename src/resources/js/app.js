@@ -7,10 +7,27 @@ const themes = {
     aurora: { name: 'Aurora', ink: '7 15 28', focusDeep: '10 35 56', focusGlow: '86 214 190', rewardDeep: '30 17 54', rewardGlow: '255 170 120', paper: '236 245 246' },
 };
 
+const THEME_STORAGE_KEY = 'animedoro-theme';
+const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+const themeStore = {
+    state: 'idle',
+    key: themes[storedTheme] ? storedTheme : 'yugen',
+    name: themes[storedTheme] ? themes[storedTheme].name : themes.yugen.name,
+};
+
 window.THEMES = themes;
 
-window.applyTheme = function (key) {
-    const theme = themes[key] || themes.yugen;
+function setThemeColorMeta(theme) {
+    const meta = document.querySelector('meta[name="theme-color"]');
+
+    if (meta) {
+        meta.setAttribute('content', `rgb(${theme.ink.split(' ').join(', ')})`);
+    }
+}
+
+window.applyTheme = function (key, options = {}) {
+    const resolvedKey = themes[key] ? key : 'yugen';
+    const theme = themes[resolvedKey];
     const root = document.documentElement;
 
     root.style.setProperty('--animedoro-ink', theme.ink);
@@ -19,10 +36,38 @@ window.applyTheme = function (key) {
     root.style.setProperty('--animedoro-reward-deep', theme.rewardDeep);
     root.style.setProperty('--animedoro-reward-glow', theme.rewardGlow);
     root.style.setProperty('--animedoro-paper', theme.paper);
-    localStorage.setItem('animedoro-theme', key);
+    localStorage.setItem(THEME_STORAGE_KEY, resolvedKey);
+
+    // O store do Alpine é um proxy reativo: atualize apenas por ele quando
+    // existir (mutar o objeto bruto antes do proxy faz o Vue achar que nada
+    // mudou e não notifica as bindings `$store.theme.*`).
+    const reactiveStore = window.Alpine?.store?.('theme');
+
+    if (reactiveStore) {
+        reactiveStore.key = resolvedKey;
+        reactiveStore.name = theme.name;
+    } else {
+        themeStore.key = resolvedKey;
+        themeStore.name = theme.name;
+    }
+
+    setThemeColorMeta(theme);
+
+    if (!options.silent) {
+        window.dispatchEvent(new CustomEvent('theme-applied', {
+            detail: { key: resolvedKey, name: theme.name },
+        }));
+    }
 };
 
-window.applyTheme(localStorage.getItem('animedoro-theme') || 'yugen');
+window.applyTheme(themeStore.key, { silent: true });
+
+// Mantém o tema sincronizado entre abas abertas.
+window.addEventListener('storage', (event) => {
+    if (event.key === THEME_STORAGE_KEY && event.newValue) {
+        window.applyTheme(event.newValue, { silent: true });
+    }
+});
 
 // Contagem regressiva global no título da aba. A página de foco atualiza o
 // estado pelo Livewire; as demais páginas autenticadas leem os data-* do body.
@@ -127,7 +172,132 @@ if (document.readyState === 'loading') {
 }
 
 document.addEventListener('alpine:init', () => {
-    Alpine.store('theme', { state: 'idle' });
+    Alpine.store('theme', themeStore);
+
+    const focusableSelector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+
+    function trapTab(event, container) {
+        if (event.key !== 'Tab' || !container) {
+            return;
+        }
+
+        const nodes = Array.from(container.querySelectorAll(focusableSelector))
+            .filter((element) => element.offsetParent !== null || element === document.activeElement);
+
+        if (!nodes.length) {
+            event.preventDefault();
+            return;
+        }
+
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    function setScrollLock(locked) {
+        document.documentElement.classList.toggle('app-scroll-lock', locked);
+        document.body.classList.toggle('app-scroll-lock', locked);
+    }
+
+    Alpine.data('mobileNav', () => ({
+        open: false,
+        lastFocused: null,
+
+        toggle(trigger) {
+            this.open ? this.close() : this.show(trigger);
+        },
+
+        show(trigger) {
+            this.lastFocused = trigger || document.activeElement;
+            this.open = true;
+            setScrollLock(true);
+            this.$nextTick(() => this.$refs.closeButton?.focus());
+        },
+
+        close() {
+            if (!this.open) {
+                return;
+            }
+
+            this.open = false;
+            setScrollLock(false);
+            this.$nextTick(() => this.lastFocused?.focus?.());
+        },
+
+        onKeydown(event) {
+            if (!this.open) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                this.close();
+                return;
+            }
+
+            trapTab(event, this.$refs.panel);
+        },
+
+        onResize() {
+            if (window.innerWidth >= 1024 && this.open) {
+                this.close();
+            }
+        },
+    }));
+
+    Alpine.data('themeSwitcher', () => ({
+        open: false,
+        lastFocused: null,
+
+        toggle(trigger) {
+            this.open ? this.close() : this.show(trigger);
+        },
+
+        show(trigger) {
+            this.lastFocused = trigger || document.activeElement;
+            this.open = true;
+            setScrollLock(true);
+            this.$nextTick(() => this.$refs.closeButton?.focus());
+        },
+
+        close() {
+            if (!this.open) {
+                return;
+            }
+
+            this.open = false;
+            setScrollLock(false);
+            this.$nextTick(() => this.lastFocused?.focus?.());
+        },
+
+        onKeydown(event) {
+            if (!this.open) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                this.close();
+                return;
+            }
+
+            trapTab(event, this.$refs.panel);
+        },
+    }));
 
     Alpine.data('animedoroTimer', () => ({
         isPaused: false,

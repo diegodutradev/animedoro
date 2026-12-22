@@ -6,14 +6,22 @@ use Tests\TestCase;
 
 class LayoutFrontendTest extends TestCase
 {
-    public function test_navbar_items_stay_on_a_single_line_on_desktop(): void
+    public function test_navbar_uses_a_single_line_on_desktop_and_a_sheet_on_mobile(): void
     {
         $layout = file_get_contents(resource_path('views/components/layout.blade.php'));
 
         $this->assertIsString($layout);
-        $this->assertStringContainsString('md:flex-row', $layout);
-        $this->assertStringContainsString('sm:flex-nowrap', $layout);
-        $this->assertSame(6, substr_count($layout, 'whitespace-nowrap'));
+        $this->assertStringContainsString('lg:flex', $layout);
+        $this->assertStringContainsString('max-w-5xl', $layout);
+        $this->assertStringContainsString('data-mobile-menu-trigger', $layout);
+        $this->assertStringContainsString('toggle($event.currentTarget)', $layout);
+        $this->assertStringContainsString('id="mobile-nav-sheet"', $layout);
+        $this->assertStringContainsString('data-mobile-nav-sheet', $layout);
+        $this->assertStringContainsString('aria-modal="true"', $layout);
+        $this->assertStringContainsString('x-ref="closeButton"', $layout);
+        $this->assertStringContainsString('safe-bottom', $layout);
+        $this->assertStringContainsString('aria-live="polite"', $layout);
+        $this->assertSame(2, substr_count($layout, 'whitespace-nowrap'));
     }
 
     public function test_brand_uses_the_tomato_logo_and_favicon(): void
@@ -59,9 +67,10 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString('font-brand', $layout);
         $this->assertStringContainsString('font-brand', $guestLayout);
         $this->assertStringContainsString('font-brand', $landing);
-        $this->assertStringContainsString('h-16 w-16 sm:h-24 sm:w-24', $layout);
-        $this->assertStringContainsString('h-24 w-24 sm:h-28 sm:w-28', $guestLayout);
-        $this->assertStringContainsString('h-18 w-18', $landing);
+        $this->assertStringContainsString('h-10 w-10', $layout);
+        $this->assertStringContainsString('lg:h-24 lg:w-24', $layout);
+        $this->assertStringContainsString('h-20 w-20 sm:h-28 sm:w-28', $guestLayout);
+        $this->assertStringContainsString('h-14 w-14', $landing);
         $this->assertStringContainsString('lg:h-32 lg:w-32', $landing);
 
         $this->assertStringContainsString("bunny('Bricolage Grotesque'", $vite);
@@ -72,10 +81,12 @@ class LayoutFrontendTest extends TestCase
     {
         $script = file_get_contents(resource_path('js/app.js'));
         $css = file_get_contents(resource_path('css/app.css'));
+        $themeOptions = file_get_contents(resource_path('views/components/theme-options.blade.php'));
         $timer = file_get_contents(resource_path('views/livewire/timer.blade.php'));
 
         $this->assertIsString($script);
         $this->assertIsString($css);
+        $this->assertIsString($themeOptions);
         $this->assertIsString($timer);
 
         $this->assertStringContainsString(
@@ -91,14 +102,19 @@ class LayoutFrontendTest extends TestCase
             $this->assertStringContainsString($theme.': { name:', $script);
         }
 
-        $this->assertStringContainsString('from-[#56D686] to-[#FFC43D]', $timer);
-        $this->assertStringContainsString('from-[#F492B8] to-[#FFC47A]', $timer);
-        $this->assertStringContainsString('from-[#FF604F] to-[#FFCE54]', $timer);
-        $this->assertStringContainsString('from-[#56D6BE] to-[#FFAA78]', $timer);
+        $this->assertStringContainsString('from-[#56D686] to-[#FFC43D]', $themeOptions);
+        $this->assertStringContainsString('from-[#F492B8] to-[#FFC47A]', $themeOptions);
+        $this->assertStringContainsString('from-[#FF604F] to-[#FFCE54]', $themeOptions);
+        $this->assertStringContainsString('from-[#56D6BE] to-[#FFAA78]', $themeOptions);
+        $this->assertStringContainsString('data-theme-option', $themeOptions);
+        $this->assertStringContainsString('aria-pressed', $themeOptions);
+        $this->assertStringContainsString('<x-theme-switcher variant="embedded"', $timer);
 
         foreach ([
             'js/app.js',
             'css/app.css',
+            'views/components/theme-options.blade.php',
+            'views/components/theme-switcher.blade.php',
             'views/livewire/timer.blade.php',
             'views/components/layout.blade.php',
             'views/components/guest-layout.blade.php',
@@ -111,6 +127,46 @@ class LayoutFrontendTest extends TestCase
             $this->assertStringNotContainsString('139 127 255', $contents, $file);
             $this->assertStringNotContainsString('139,127,255', $contents, $file);
         }
+    }
+
+    public function test_theme_switcher_is_accessible_and_persists_the_choice(): void
+    {
+        $script = file_get_contents(resource_path('js/app.js'));
+        $css = file_get_contents(resource_path('css/app.css'));
+        $switcher = file_get_contents(resource_path('views/components/theme-switcher.blade.php'));
+        $options = file_get_contents(resource_path('views/components/theme-options.blade.php'));
+        $head = file_get_contents(resource_path('views/partials/head.blade.php'));
+
+        $this->assertIsString($script);
+        $this->assertIsString($css);
+        $this->assertIsString($switcher);
+        $this->assertIsString($options);
+        $this->assertIsString($head);
+
+        $this->assertStringContainsString("Alpine.data('themeSwitcher'", $script);
+        $this->assertStringContainsString("Alpine.data('mobileNav'", $script);
+        $this->assertStringContainsString("Alpine.store('theme', themeStore)", $script);
+        $this->assertStringContainsString('localStorage.setItem(THEME_STORAGE_KEY', $script);
+        $this->assertStringContainsString("addEventListener('storage'", $script);
+        $this->assertStringContainsString("const reactiveStore = window.Alpine?.store?.('theme')", $script);
+        $this->assertStringContainsString('reactiveStore.key = resolvedKey', $script);
+        $this->assertStringContainsString('toggle(trigger)', $script);
+        $this->assertStringContainsString('this.lastFocused = trigger || document.activeElement', $script);
+        $this->assertStringContainsString('trapTab(event, this.$refs.panel)', $script);
+        $this->assertStringContainsString('setScrollLock(true)', $script);
+        $this->assertStringContainsString('event.key === \'Escape\'', $script);
+        $this->assertStringContainsString('.app-scroll-lock', $css);
+        $this->assertStringContainsString('safe-area-inset-bottom', $css);
+        $this->assertStringContainsString('data-theme-trigger', $switcher);
+        $this->assertStringContainsString('toggle($event.currentTarget)', $switcher);
+        $this->assertStringContainsString('data-theme-panel', $switcher);
+        $this->assertStringContainsString('aria-modal="true"', $switcher);
+        $this->assertStringContainsString('safe-bottom', $switcher);
+        $this->assertStringContainsString('aria-live="polite"', $switcher);
+        $this->assertStringContainsString('role="group"', $options);
+        $this->assertStringContainsString('theme-selected', $options);
+        $this->assertStringContainsString('meta name="theme-color"', $head);
+        $this->assertStringContainsString('viewport-fit=cover', $head);
     }
 
     public function test_logo_shadows_use_the_leaf_green_from_the_palette(): void

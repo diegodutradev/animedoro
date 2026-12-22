@@ -45,27 +45,13 @@
                 Iniciar foco
             </button>
 
-            <div class="mt-8" x-data="{ themeOpen: false }">
-                <button @click="themeOpen = !themeOpen" class="text-sm text-paper/40 hover:text-paper/70 transition-colors inline-flex items-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h10a2 2 0 002-2v-4a2 2 0 00-2-2h-2.5" />
-                    </svg>
-                    Mudar tema
-                </button>
-                <div x-show="themeOpen" x-cloak @click.outside="themeOpen = false" x-transition
-                     class="mt-2 inline-flex flex-wrap justify-center gap-2 bg-white/5 border border-white/10 rounded-xl p-2">
-                    <button @click="applyTheme('yugen'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#56D686] to-[#FFC43D]"></span> Yūgen
-                    </button>
-                    <button @click="applyTheme('sakura'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#F492B8] to-[#FFC47A]"></span> Sakura
-                    </button>
-                    <button @click="applyTheme('ronin'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#FF604F] to-[#FFCE54]"></span> Ronin
-                    </button>
-                    <button @click="applyTheme('aurora'); themeOpen = false" class="px-3 py-1.5 rounded-lg text-xs bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#56D6BE] to-[#FFAA78]"></span> Aurora
-                    </button>
+            <div class="mt-8 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-paper/45">Tema do seu foco</p>
+                    <span class="text-[11px] text-paper/35" x-text="$store.theme.name" aria-live="polite"></span>
+                </div>
+                <div class="mt-3">
+                    <x-theme-switcher variant="embedded" />
                 </div>
             </div>
 
