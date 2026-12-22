@@ -278,7 +278,11 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertSee('Avatar')
             ->assertSee('avatares/4.jpg', false)
-            ->assertSee('avatares/21.jpg', false);
+            ->assertSee('avatares/21.jpg', false)
+            // 21 avatares fecham linhas completas em 3 colunas (mobile) e 7 colunas (desktop).
+            ->assertSee('grid-cols-3 sm:grid-cols-7', false)
+            ->assertDontSee('col-start-2', false)
+            ->assertDontSee('col-start-3', false);
 
         Livewire::test(Profile::class)
             ->assertSet('avatar', '4');

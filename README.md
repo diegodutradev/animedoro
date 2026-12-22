@@ -343,7 +343,7 @@ e após o CI verde na `main` (detalhes em `docs/CI-CD.md`).
 
 ## 🧪 Testes
 
-A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **258 testes / 1618 asserções**:
+A suíte roda isoladamente no banco MySQL **`animedoro_test`** (configurado em `src/phpunit.xml`), sem afetar o banco de desenvolvimento — estado atual: **258 testes / 1621 asserções**:
 
 ```bash
 docker compose exec app php artisan test
