@@ -44,17 +44,6 @@
                            transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-reward-glow/30">
                 Iniciar foco
             </button>
-
-            <div class="mt-8 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
-                <div class="flex items-center justify-between gap-3">
-                    <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-paper/45">Tema do seu foco</p>
-                    <span class="text-[11px] text-paper/35" x-text="$store.theme.name" aria-live="polite"></span>
-                </div>
-                <div class="mt-3">
-                    <x-theme-switcher variant="embedded" />
-                </div>
-            </div>
-
         </div>
     @elseif ($status === 'in_progress')
         <div wire:key="timer-in-progress" class="text-center py-10 sm:py-16">

@@ -108,7 +108,9 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString('from-[#56D6BE] to-[#FFAA78]', $themeOptions);
         $this->assertStringContainsString('data-theme-option', $themeOptions);
         $this->assertStringContainsString('aria-pressed', $themeOptions);
-        $this->assertStringContainsString('<x-theme-switcher variant="embedded"', $timer);
+        // O seletor de temas vive no cabeçalho/menu; o timer não repete o seletor.
+        $this->assertStringNotContainsString('<x-theme-switcher', $timer);
+        $this->assertStringNotContainsString('Tema do seu foco', $timer);
 
         foreach ([
             'js/app.js',
