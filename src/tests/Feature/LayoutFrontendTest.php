@@ -131,6 +131,24 @@ class LayoutFrontendTest extends TestCase
         }
     }
 
+    public function test_avatar_changes_sync_the_header_and_mobile_menu_without_reload(): void
+    {
+        $layout = file_get_contents(resource_path('views/components/layout.blade.php'));
+        $script = file_get_contents(resource_path('js/app.js'));
+        $profile = file_get_contents(app_path('Livewire/Profile.php'));
+
+        $this->assertIsString($layout);
+        $this->assertIsString($script);
+        $this->assertIsString($profile);
+
+        // Cabeçalho desktop + card do usuário no menu mobile.
+        $this->assertSame(2, substr_count($layout, 'data-user-avatar'));
+        $this->assertStringContainsString("addEventListener('avatar-updated'", $script);
+        $this->assertStringContainsString("querySelectorAll('[data-user-avatar]')", $script);
+        $this->assertStringContainsString('image.src = url', $script);
+        $this->assertStringContainsString("dispatch('avatar-updated', url: Auth::user()->avatarUrl())", $profile);
+    }
+
     public function test_theme_switcher_is_accessible_and_persists_the_choice(): void
     {
         $script = file_get_contents(resource_path('js/app.js'));

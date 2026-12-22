@@ -54,6 +54,7 @@
                         @auth
                             <p class="mt-1.5 hidden items-center gap-2 text-xs text-paper/50 sm:text-sm lg:flex">
                                 <img src="{{ auth()->user()->avatarUrl() }}"
+                                     data-user-avatar
                                      alt=""
                                      aria-hidden="true"
                                      width="32"
@@ -146,6 +147,7 @@
             @auth
                 <a href="/perfil" class="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 transition-colors hover:border-white/20 hover:bg-white/[0.06]">
                     <img src="{{ auth()->user()->avatarUrl() }}"
+                         data-user-avatar
                          alt=""
                          aria-hidden="true"
                          width="48"

@@ -299,6 +299,7 @@ class ProfileTest extends TestCase
             ->call('updateAvatar')
             ->assertHasNoErrors()
             ->assertSet('avatar', '17')
+            ->assertDispatched('avatar-updated', url: Avatar::from('17')->url())
             ->assertDispatched('toast');
 
         $this->assertSame(Avatar::from('17'), $user->fresh()->avatar);
