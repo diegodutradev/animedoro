@@ -6,20 +6,20 @@
 <body class="bg-ink text-paper relative min-h-screen overflow-x-hidden">
     <div class="landing-backdrop" aria-hidden="true"></div>
 
-    <header class="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8 sm:py-6">
-        <a href="{{ route('home') }}" class="group inline-flex items-center gap-2.5 font-brand text-[1.75rem] font-extrabold leading-none tracking-[-0.035em] sm:gap-3 sm:text-4xl lg:text-5xl">
+    <header class="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:gap-4 sm:px-8 sm:py-6">
+        <a href="{{ route('home') }}" class="group inline-flex min-w-0 items-center gap-2 font-brand text-2xl font-extrabold leading-none tracking-[-0.035em] sm:gap-3 sm:text-4xl lg:text-5xl">
             <img src="{{ asset('images/tomate-mistico.png') }}?v=2"
                  srcset="{{ asset('images/tomate-mistico.png') }}?v=2 1x, {{ asset('images/tomate-mistico-256.png') }}?v=2 2x"
                  alt=""
                  aria-hidden="true"
                  width="128"
                  height="128"
-                 class="h-18 w-18 object-contain drop-shadow-[0_12px_28px_rgba(86,214,134,0.28)] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-24 sm:w-24 lg:h-32 lg:w-32">
-            Animedoro
+                 class="h-14 w-14 shrink-0 object-contain drop-shadow-[0_12px_28px_rgba(86,214,134,0.28)] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-24 sm:w-24 lg:h-32 lg:w-32">
+            <span class="truncate">Animedoro</span>
         </a>
-        <nav class="flex items-center gap-1 text-sm sm:gap-2" aria-label="Acesso">
+        <nav class="flex shrink-0 items-center gap-1 text-sm sm:gap-2" aria-label="Acesso">
             <a href="#como-funciona" class="hidden px-3 py-2 text-paper/60 transition-colors hover:text-paper sm:inline-flex">Como funciona</a>
-            <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-paper transition-colors hover:border-reward-glow/50 hover:bg-white/10">
+            <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-paper transition-colors hover:border-reward-glow/50 hover:bg-white/10 sm:px-4 sm:text-sm">
                 Entrar
             </a>
         </nav>
