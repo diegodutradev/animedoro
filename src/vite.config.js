@@ -18,8 +18,8 @@ export default defineConfig({
                     weights: [500, 600, 700],
                     optimizedFallbacks: false,
                 }),
-                bunny('Bricolage Grotesque', {
-                    weights: [800],
+                bunny('Lilita One', {
+                    weights: [400],
                     optimizedFallbacks: false,
                 }),
                 bunny('JetBrains Mono', {

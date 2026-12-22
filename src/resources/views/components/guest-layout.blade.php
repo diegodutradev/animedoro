@@ -5,7 +5,7 @@
 </head>
 <body x-data class="bg-ink text-paper min-h-dvh transition-colors duration-700 ease-in-out flex items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
     <div class="w-full max-w-sm">
-        <h1 class="font-brand text-3xl sm:text-4xl font-extrabold tracking-[-0.035em] mb-8">
+        <h1 class="font-brand text-3xl sm:text-4xl tracking-[-0.02em] mb-8">
             <a href="{{ route('home') }}" class="flex items-center justify-center gap-2.5 sm:gap-3">
                 <img src="{{ asset('images/tomate-mistico.png') }}?v=2"
                      srcset="{{ asset('images/tomate-mistico.png') }}?v=2 1x, {{ asset('images/tomate-mistico-256.png') }}?v=2 2x"

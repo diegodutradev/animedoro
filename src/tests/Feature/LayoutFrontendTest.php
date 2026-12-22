@@ -73,8 +73,15 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString('h-14 w-14', $landing);
         $this->assertStringContainsString('lg:h-32 lg:w-32', $landing);
 
-        $this->assertStringContainsString("bunny('Bricolage Grotesque'", $vite);
-        $this->assertStringContainsString("--font-brand: 'Bricolage Grotesque'", $css);
+        $this->assertStringContainsString("bunny('Lilita One'", $vite);
+        $this->assertStringContainsString('weights: [400]', $vite);
+        $this->assertStringContainsString("--font-brand: 'Lilita One'", $css);
+        $this->assertStringNotContainsString('Bricolage Grotesque', $vite);
+        $this->assertStringNotContainsString('Bricolage Grotesque', $css);
+        // Lilita One só tem o peso 400: evita negrito sintético no wordmark.
+        $this->assertStringNotContainsString('font-extrabold', $layout);
+        $this->assertStringNotContainsString('font-extrabold', $guestLayout);
+        $this->assertStringNotContainsString('font-extrabold', $landing);
     }
 
     public function test_themes_use_the_tomato_mystic_palette(): void
