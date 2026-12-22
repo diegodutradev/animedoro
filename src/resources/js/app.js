@@ -69,6 +69,20 @@ window.addEventListener('storage', (event) => {
     }
 });
 
+// Troca de avatar no perfil: atualiza o avatar do cabeçalho e do menu mobile
+// na hora, sem depender de reload (o layout fica fora do componente Livewire).
+window.addEventListener('avatar-updated', (event) => {
+    const url = event.detail?.url;
+
+    if (!url) {
+        return;
+    }
+
+    document.querySelectorAll('[data-user-avatar]').forEach((image) => {
+        image.src = url;
+    });
+});
+
 // Contagem regressiva global no título da aba. A página de foco atualiza o
 // estado pelo Livewire; as demais páginas autenticadas leem os data-* do body.
 const titleTicker = (() => {

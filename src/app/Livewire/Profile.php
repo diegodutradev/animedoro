@@ -62,6 +62,7 @@ class Profile extends Component
         }
 
         $this->avatar = (Auth::user()->avatar ?? Avatar::default())->value;
+        $this->dispatch('avatar-updated', url: Auth::user()->avatarUrl());
         $this->dispatch('toast', message: 'Avatar atualizado.');
     }
 
