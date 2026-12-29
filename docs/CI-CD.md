@@ -72,8 +72,8 @@ manual ──────────▶ preflight ──▶ deploy (se DEPLOY_E
 
 Roda **sem VPS** e valida o que costuma quebrar só na hora do deploy:
 
-- `shellcheck deploy/*.sh` — erros de shell;
-- `docker compose config` com `.env.prod.example` — variáveis e sintaxe;
+- `shellcheck deploy/*.sh docker/php/entrypoint.worker.sh` — erros de shell (inclui o entrypoint dos serviços `worker`/`scheduler`);
+- `docker compose config` com `.env.prod.example` para `docker-compose.prod.yml` e `docker-compose.vps.yml` — variáveis, serviços (`worker`/`scheduler`, incluindo o `QUEUE_CONNECTION`) e sintaxe;
 - `caddy validate` — Caddyfile.
 
 Ele roda em todo PR. Se você quebrar a stack de produção, o PR fica vermelho

@@ -6,8 +6,12 @@ use App\Livewire\Register;
 use App\Models\Anime;
 use App\Models\User;
 use App\Notifications\VerifyEmail as BrandedVerifyEmail;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Livewire\Drawer\Utils;
@@ -58,6 +62,46 @@ class EmailVerificationTest extends TestCase
         $user = User::where('email', 'marina.nova@example.com')->sole();
 
         Notification::assertSentTo($user, BrandedVerifyEmail::class);
+    }
+
+    public function test_registration_queues_the_verification_email_on_the_emails_queue(): void
+    {
+        Queue::fake();
+        RateLimiter::clear('register:'.request()->ip());
+
+        Livewire::test(Register::class)
+            ->set('name', 'Marina Sato')
+            ->set('email', 'marina.fila@example.com')
+            ->set('password', 'senha-segura-123')
+            ->set('password_confirmation', 'senha-segura-123')
+            ->call('register')
+            ->assertRedirect('/email/verify');
+
+        $user = User::where('email', 'marina.fila@example.com')->sole();
+
+        Queue::assertPushedOn('emails', SendQueuedNotifications::class, function (SendQueuedNotifications $job) use ($user): bool {
+            return $job->notification instanceof BrandedVerifyEmail
+                && $job->notification instanceof ShouldQueue
+                && $job->notifiables->contains(fn ($notifiable): bool => $notifiable->is($user));
+        });
+    }
+
+    public function test_the_queued_verification_notification_is_stored_in_the_database_queue(): void
+    {
+        config(['queue.default' => 'database']);
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $user->sendEmailVerificationNotification();
+
+        $job = DB::table('jobs')->sole();
+        $payload = json_decode($job->payload, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('emails', $job->queue);
+        $this->assertSame(BrandedVerifyEmail::class, $payload['displayName']);
+        $this->assertSame(SendQueuedNotifications::class, $payload['data']['commandName']);
+        $this->assertStringContainsString(BrandedVerifyEmail::class, $payload['data']['command']);
+        $this->assertSame(3, $payload['maxTries']);
     }
 
     public function test_the_verification_email_uses_the_branded_layout_and_signed_link(): void

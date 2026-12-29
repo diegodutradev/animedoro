@@ -3,11 +3,18 @@
 namespace App\Notifications;
 
 use Illuminate\Auth\Notifications\VerifyEmail as BaseVerifyEmail;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Queue;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\HtmlString;
 
-class VerifyEmail extends BaseVerifyEmail
+#[Queue('emails')]
+#[Tries(3)]
+#[Backoff(10, 30)]
+class VerifyEmail extends BaseVerifyEmail implements ShouldQueue
 {
     /**
      * Build the branded verification email while preserving Laravel's signed

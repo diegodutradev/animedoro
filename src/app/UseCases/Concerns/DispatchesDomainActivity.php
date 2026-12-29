@@ -22,6 +22,12 @@ trait DispatchesDomainActivity
             return;
         }
 
-        event(new DomainActivity($event, $subject, $properties, $userId));
+        event(new DomainActivity(
+            name: $event,
+            subjectType: $subject?->getMorphClass(),
+            subjectId: $subject?->getKey(),
+            properties: $properties,
+            userId: $userId,
+        ));
     }
 }

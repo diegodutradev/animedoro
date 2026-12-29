@@ -4,17 +4,23 @@ namespace App\Listeners;
 
 use App\Events\DomainActivity;
 use App\Models\AuditLog;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Queue;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class RecordDomainActivity
+#[Queue('default')]
+#[Tries(3)]
+#[Backoff(10, 30)]
+class RecordDomainActivity implements ShouldQueue
 {
     public function handle(DomainActivity $activity): void
     {
-        // Sem ator autenticado não há a quem atribuir a trilha (ex.: testes
-        // unitários e comandos de sistema).
-        if ($activity->userId === null || ! Auth::check()) {
+        // O worker não tem sessão autenticada: o ator vem no próprio evento
+        // (escalar), capturado no momento da transição de negócio.
+        if ($activity->userId === null) {
             return;
         }
 
@@ -22,19 +28,22 @@ class RecordDomainActivity
             AuditLog::create([
                 'user_id' => $activity->userId,
                 'event' => $activity->name,
-                'subject_type' => $activity->subject?->getMorphClass(),
-                'subject_id' => $activity->subject?->getKey(),
+                'subject_type' => $activity->subjectType,
+                'subject_id' => $activity->subjectId,
                 'properties' => $activity->properties,
             ]);
         } catch (Throwable $exception) {
-            // Auditoria é best-effort: uma falha aqui não pode desfazer a
-            // transição de negócio que já foi persistida.
             Log::error('Falha ao registrar auditoria.', [
                 'event' => $activity->name,
-                'subject_type' => $activity->subject?->getMorphClass(),
-                'subject_id' => $activity->subject?->getKey(),
+                'subject_type' => $activity->subjectType,
+                'subject_id' => $activity->subjectId,
                 'message' => $exception->getMessage(),
             ]);
+
+            // A transição de negócio já foi persistida; relançar só faz a fila
+            // reexecutar o registro com backoff (e registrar em failed_jobs se
+            // o problema persistir), sem desfazer nada para o usuário.
+            throw $exception;
         }
     }
 }

@@ -43,9 +43,10 @@ WORKDIR /var/www/html
 COPY --from=vendor --chown=animedoro:animedoro /app ./
 COPY --from=assets --chown=animedoro:animedoro /app/public/build ./public/build
 COPY docker/php/entrypoint.prod.sh /usr/local/bin/entrypoint.sh
+COPY docker/php/entrypoint.worker.sh /usr/local/bin/entrypoint.worker.sh
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/99-animedoro.ini
 
-RUN chmod +x /usr/local/bin/entrypoint.sh \
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/entrypoint.worker.sh \
     && mkdir -p \
         storage/framework/cache/data \
         storage/framework/sessions \

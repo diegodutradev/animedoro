@@ -5,11 +5,13 @@ namespace Tests\Feature\Livewire;
 use App\Livewire\ForgotPassword;
 use App\Livewire\ResetPassword;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
+use App\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -44,6 +46,63 @@ class PasswordResetTest extends TestCase
             ->assertSet('status', 'Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha.');
 
         Notification::assertSentTo($user, ResetPasswordNotification::class);
+    }
+
+    public function test_the_reset_password_notification_is_queued_on_the_emails_queue(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+
+        Livewire::test(ForgotPassword::class)
+            ->set('email', $user->email)
+            ->call('sendResetLink')
+            ->assertHasNoErrors()
+            ->assertSet('status', 'Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha.');
+
+        Queue::assertPushedOn('emails', SendQueuedNotifications::class, function (SendQueuedNotifications $job) use ($user): bool {
+            return $job->notification instanceof ResetPasswordNotification
+                && $job->notifiables->contains(fn ($notifiable): bool => $notifiable->is($user));
+        });
+    }
+
+    public function test_the_reset_password_email_uses_the_branded_layout_and_link(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Marina <script>alert(1)</script> Sato',
+            'email' => 'marina@example.com',
+        ]);
+
+        $mail = (new ResetPasswordNotification('token-de-teste'))->toMail($user);
+
+        $this->assertSame('Redefina sua senha no Animedoro', $mail->subject);
+        $this->assertIsArray($mail->view);
+        $this->assertSame('emails.reset-password', $mail->view['html']);
+        $this->assertSame('emails.reset-password-text', $mail->view['text']);
+
+        $html = $mail->render();
+
+        $this->assertStringContainsString(
+            'Redefina sua senha, Marina &lt;script&gt;alert(1)&lt;/script&gt; Sato.',
+            $html
+        );
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('Criar nova senha', $html);
+        $this->assertStringContainsString('O link é válido por 60 minutos e só pode ser usado uma vez.', $html);
+        $this->assertStringContainsString('data:image/png;base64,', $html);
+        $this->assertStringContainsString('/reset-password/token-de-teste', $html);
+        $this->assertStringContainsString('email=marina%40example.com', $html);
+
+        $text = view($mail->view['text'], $mail->viewData)->render();
+
+        $this->assertStringContainsString(
+            'Olá, Marina <script>alert(1)</script> Sato!',
+            $text
+        );
+        $this->assertStringContainsString('/reset-password/token-de-teste', $text);
+        $this->assertStringContainsString('email=marina%40example.com', $text);
+        $this->assertStringNotContainsString('&amp;', $text);
+        $this->assertStringNotContainsString('&lt;', $text);
     }
 
     public function test_it_does_not_reveal_whether_an_email_is_registered(): void

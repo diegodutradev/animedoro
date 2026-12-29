@@ -4,41 +4,60 @@ name: animedoro-vps
 # O Caddy termina TLS automaticamente (Let's Encrypt) e encaminha para o
 # Nginx interno, que serve os assets e o PHP-FPM. Nenhuma porta do app ou do
 # banco é publicada; só 80/443 do Caddy.
+x-app-environment: &app-environment
+  APP_NAME: Animedoro
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: ${APP_URL:?defina APP_URL no .env.prod}
+  APP_KEY: ${APP_KEY:?defina APP_KEY no .env.prod}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: ${DB_DATABASE:?defina DB_DATABASE no .env.prod}
+  DB_USERNAME: ${DB_USERNAME:?defina DB_USERNAME no .env.prod}
+  DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
+  SESSION_DRIVER: database
+  SESSION_ENCRYPT: "true"
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+  CACHE_STORE: database
+  QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+  MAIL_MAILER: smtp
+  MAIL_HOST: ${MAIL_HOST:?defina MAIL_HOST no .env.prod}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?defina MAIL_FROM_ADDRESS no .env.prod}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Animedoro}
+  RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+
+x-app-build: &app-build
+  context: .
+  dockerfile: docker/php/Dockerfile.prod
+
+x-queue-common: &queue-common
+  build: *app-build
+  image: animedoro-app:prod
+  restart: unless-stopped
+  environment: *app-environment
+  depends_on:
+    mysql:
+      condition: service_healthy
+  networks:
+    - internal
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 services:
   app:
-    build:
-      context: .
-      dockerfile: docker/php/Dockerfile.prod
+    build: *app-build
     image: animedoro-app:prod
     container_name: animedoro_vps_app
     restart: unless-stopped
-    environment:
-      APP_NAME: Animedoro
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_URL: ${APP_URL:?defina APP_URL no .env.prod}
-      APP_KEY: ${APP_KEY:?defina APP_KEY no .env.prod}
-      LOG_CHANNEL: stderr
-      LOG_LEVEL: ${LOG_LEVEL:-warning}
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_DATABASE: ${DB_DATABASE:?defina DB_DATABASE no .env.prod}
-      DB_USERNAME: ${DB_USERNAME:?defina DB_USERNAME no .env.prod}
-      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
-      SESSION_DRIVER: database
-      SESSION_ENCRYPT: "true"
-      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
-      CACHE_STORE: database
-      QUEUE_CONNECTION: sync
-      MAIL_MAILER: smtp
-      MAIL_HOST: ${MAIL_HOST:?defina MAIL_HOST no .env.prod}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?defina MAIL_FROM_ADDRESS no .env.prod}
-      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Animedoro}
-      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+    environment: *app-environment
     depends_on:
       mysql:
         condition: service_healthy
@@ -48,6 +67,18 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  worker:
+    <<: *queue-common
+    container_name: animedoro_vps_worker
+    entrypoint: ["/usr/local/bin/entrypoint.worker.sh"]
+    command: ["php", "artisan", "queue:work", "--queue=emails,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+
+  scheduler:
+    <<: *queue-common
+    container_name: animedoro_vps_scheduler
+    entrypoint: ["/usr/local/bin/entrypoint.worker.sh"]
+    command: ["php", "artisan", "schedule:work"]
 
   nginx:
     build:

@@ -181,6 +181,18 @@ class AniListApiService
     }
 
     /**
+     * Força uma nova consulta à AniList e atualiza o cache da vitrine,
+     * ignorando o cache atual. Usado pelo job agendado para manter as capas
+     * aquecidas antes de o cache de sucesso (12h) expirar.
+     *
+     * @return array<int, array{title: string, image_url: string}>
+     */
+    public function refreshShowcaseCovers(): array
+    {
+        return $this->fetchShowcaseCovers();
+    }
+
+    /**
      * @return array<int, array{title: string, image_url: string}>
      */
     protected function fetchShowcaseCovers(): array

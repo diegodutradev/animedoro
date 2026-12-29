@@ -1,31 +1,65 @@
+x-app-environment: &app-environment
+  APP_NAME: Animedoro
+  APP_ENV: local
+  APP_DEBUG: "true"
+  APP_URL: http://localhost:8000
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: animedoro
+  DB_USERNAME: animedoro
+  DB_PASSWORD: animedoro
+  SESSION_DRIVER: file
+  CACHE_STORE: file
+  QUEUE_CONNECTION: database
+  LOG_CHANNEL: stderr
+  MAIL_MAILER: smtp
+  MAIL_HOST: mailpit
+  MAIL_PORT: "1025"
+  MAIL_FROM_ADDRESS: "noreply@animedoro.test"
+  MAIL_FROM_NAME: Animedoro
+
+x-php-build: &php-build
+  context: .
+  dockerfile: docker/php/Dockerfile
+
 services:
   app:
-    build:
-      context: .
-      dockerfile: docker/php/Dockerfile
+    build: *php-build
     container_name: animedoro_app
     volumes:
       - ./src:/var/www/html
-    environment:
-      APP_NAME: Animedoro
-      APP_ENV: local
-      APP_DEBUG: "true"
-      APP_URL: http://localhost:8000
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_DATABASE: animedoro
-      DB_USERNAME: animedoro
-      DB_PASSWORD: animedoro
-      SESSION_DRIVER: file
-      CACHE_STORE: file
-      QUEUE_CONNECTION: sync
-      LOG_CHANNEL: stderr
-      MAIL_MAILER: smtp
-      MAIL_HOST: mailpit
-      MAIL_PORT: "1025"
-      MAIL_FROM_ADDRESS: "noreply@animedoro.test"
-      MAIL_FROM_NAME: Animedoro
+    environment: *app-environment
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - animedoro
+
+  worker:
+    build: *php-build
+    container_name: animedoro_worker
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/entrypoint.worker.sh"]
+    command: ["php", "artisan", "queue:work", "--queue=emails,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+    volumes:
+      - ./src:/var/www/html
+    environment: *app-environment
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - animedoro
+
+  scheduler:
+    build: *php-build
+    container_name: animedoro_scheduler
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/entrypoint.worker.sh"]
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ./src:/var/www/html
+    environment: *app-environment
     depends_on:
       mysql:
         condition: service_healthy
