@@ -15,11 +15,11 @@ Caddy (TLS + HSTS)
 Nginx (assets + PHP-FPM)
    │
    ▼
-Laravel (non-root) ──▶ MySQL (volume persistente)
+Laravel (non-root) ──▶ MySQL (volume persistente) ◀── worker + scheduler
 ```
 
-Só o Caddy publica portas (80/443). App e banco ficam na rede interna do
-Compose. A stack está em `docker-compose.vps.yml`.
+Só o Caddy publica portas (80/443). App, banco, `worker` e `scheduler` ficam
+na rede interna do Compose. A stack está em `docker-compose.vps.yml`.
 
 ---
 
@@ -209,6 +209,7 @@ MAIL_FROM_NAME=Animedoro
 
 LOG_LEVEL=warning
 RUN_MIGRATIONS=true
+QUEUE_CONNECTION=database
 ```
 
 Notas:
@@ -222,6 +223,9 @@ Notas:
 - O container **não lê** o `.env.prod`: quem lê é o Docker Compose, que injeta
   as variáveis em `environment`. Depois de alterar o arquivo, rode `up -d`
   (não basta `restart`).
+- `QUEUE_CONNECTION=database` (padrão do compose) exige os serviços `worker` e
+  `scheduler` ativos; eles sobem no mesmo `up -d --build` e usam
+  `/usr/local/bin/entrypoint.worker.sh`.
 - O MySQL só aplica `DB_PASSWORD` na **primeira** inicialização do volume. Se
   trocar a senha depois, o banco continua com a antiga (`Access denied`).
 
@@ -243,7 +247,11 @@ docker compose -f docker-compose.vps.yml --env-file .env.prod logs -f caddy
 
 A primeira build leva de 5 a 20 minutos (Node + Composer + PHP), dependendo da
 CPU. O entrypoint espera o MySQL, roda `config:cache`, `route:cache`,
-`view:cache` e `migrate --force`, e então inicia o PHP-FPM.
+`view:cache` e `migrate --force`, e então inicia o PHP-FPM. Os serviços
+`worker` (fila `emails,default`) e `scheduler` (`schedule:work`) sobem junto com
+a stack, aguardam o MySQL e a tabela `jobs` criada pelas migrations e sobem
+non-root com `cap_drop: ALL`. A fila usa o próprio MySQL
+(`QUEUE_CONNECTION=database`).
 
 Nos logs do Caddy, procure `certificate obtained successfully`. Depois:
 
@@ -324,6 +332,31 @@ bash deploy/update.sh
 O script faz backup, `git pull --ff-only`, rebuild e `up -d`. Use
 `SKIP_BACKUP=1 bash deploy/update.sh` só quando o update não tocar no banco.
 
+### Fila, e-mails e agendamentos
+
+Os e-mails de verificação/redefinição, a auditoria e o job da vitrine rodam em
+background nos serviços `worker` e `scheduler`. Acompanhe e opere assim:
+
+```bash
+# logs dos consumidores e do agendador
+docker compose -f docker-compose.vps.yml --env-file .env.prod logs --tail=100 worker
+docker compose -f docker-compose.vps.yml --env-file .env.prod logs --tail=100 scheduler
+
+# jobs pendentes/falhos e retry manual
+docker compose -f docker-compose.vps.yml --env-file .env.prod exec app php artisan queue:failed
+docker compose -f docker-compose.vps.yml --env-file .env.prod exec app php artisan queue:retry all
+
+# tarefas agendadas registradas
+docker compose -f docker-compose.vps.yml --env-file .env.prod exec app php artisan schedule:list
+```
+
+- E-mails e auditoria usam `Tries(3)` com backoff; a vitrine retenta com
+  backoff maior e mantém o cache de falha de 5 min da landing.
+- `failed_jobs` é podado diariamente (7 dias) e `auth:clear-resets` roda a cada
+  15 min pelo `scheduler`.
+- O `worker` recicla o processo a cada hora (`--max-time=3600`) e reinicia
+  sozinho via `restart: unless-stopped`.
+
 ### Logs e diagnóstico
 
 ```bash
@@ -374,7 +407,9 @@ causa do `restart: unless-stopped`.
 | `502 Bad Gateway` | App subindo ou MySQL falhou | `logs app`, `logs mysql`, `ps` |
 | `419 Page Expired` | Cookie `Secure` com HTTP ou `APP_URL` errado | Acesse por `https://` e alinhe `APP_URL` |
 | Loop de redirect | `APP_URL` e `APP_DOMAIN` divergentes | Alinhe os dois e rode `up -d` |
-| E-mail não chega | Remetente não validado, SMTP errado ou spam | Valide o sender, confira `logs app` |
+| E-mail não chega | Remetente não validado, SMTP errado, spam ou worker parado | Valide o sender, confira `logs app` e `logs worker`, veja `queue:failed` |
+| Fila acumulando em `jobs` | Worker parado ou sem conexão com o MySQL | `ps`, `logs worker` e `queue:failed`; os containers reiniciam via `unless-stopped` |
+| Vitrine sem atualizar após 12h | Scheduler parado ou falha na AniList | `logs scheduler`, `queue:failed` e `schedule:list` |
 | `UnsupportedSchemeException` | `MAIL_SCHEME=tls` | Remova a variável; o porto define o scheme |
 | `Access denied` no MySQL | Senha mudou depois do volume criado | Volte a senha antiga ou `ALTER USER` |
 | `git pull` com conflito | Arquivo editado na VM | Não edite produção; `git status` e desfaça |

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\DomainActivity;
+use App\Listeners\RecordDomainActivity;
 use App\Models\Anime;
 use App\Models\AuditLog;
 use App\Models\FocusSession;
@@ -11,7 +12,9 @@ use App\UseCases\Anime\UpdateAnimeStatusUseCase;
 use App\UseCases\FocusSession\PauseFocusSessionUseCase;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
 use App\UseCases\FocusSession\StartFocusSessionUseCase;
+use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AuditTrailTest extends TestCase
@@ -118,10 +121,56 @@ class AuditTrailTest extends TestCase
         $this->assertSame(1, AuditLog::where('user_id', $bob->id)->count());
     }
 
-    public function test_activity_is_not_recorded_without_an_authenticated_actor(): void
+    public function test_domain_activities_are_dispatched_to_the_audit_queue(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $session = app(StartFocusSessionUseCase::class)->execute();
+
+        Queue::assertPushedOn('default', CallQueuedListener::class, function (CallQueuedListener $job) use ($session, $user): bool {
+            $activity = $job->data[0] ?? null;
+
+            return $job->class === RecordDomainActivity::class
+                && $job->method === 'handle'
+                && $activity instanceof DomainActivity
+                && $activity->name === 'focus_session.started'
+                && $activity->subjectType === $session->getMorphClass()
+                && $activity->subjectId === $session->id
+                && $activity->userId === $user->id;
+        });
+
+        $this->assertSame(0, AuditLog::count());
+    }
+
+    public function test_the_queued_listener_records_activity_without_an_authenticated_session(): void
+    {
+        $user = User::factory()->create();
+        $this->assertGuest();
+
+        (new RecordDomainActivity)->handle(new DomainActivity(
+            name: 'focus_session.started',
+            subjectType: FocusSession::class,
+            subjectId: 123,
+            properties: ['mode' => 'hard'],
+            userId: $user->id,
+        ));
+
+        $entry = AuditLog::sole();
+
+        $this->assertSame($user->id, $entry->user_id);
+        $this->assertSame('focus_session.started', $entry->event);
+        $this->assertSame(FocusSession::class, $entry->subject_type);
+        $this->assertSame(123, $entry->subject_id);
+        $this->assertSame(['mode' => 'hard'], $entry->properties);
+    }
+
+    public function test_activity_is_not_recorded_without_an_actor(): void
     {
         // Comandos de sistema e testes unitários não têm ator autenticado.
-        event(new DomainActivity('focus_session.started', null, [], 1));
+        event(new DomainActivity(name: 'focus_session.started'));
 
         $this->assertSame(0, AuditLog::count());
     }

@@ -8,11 +8,21 @@ use App\Models\FocusSession;
 use App\Repositories\Contracts\AnimeRepositoryInterface;
 use App\Repositories\Contracts\FocusSessionRepositoryInterface;
 use App\UseCases\FocusSession\RegisterEpisodeWatchedUseCase;
+use Illuminate\Support\Facades\Event;
 use Mockery;
 use Tests\TestCase;
 
 class RegisterEpisodeWatchedUseCaseTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Teste unitário com repositórios mockados: não deve disparar o
+        // listener de auditoria (que grava no banco em produção/fila).
+        Event::fake();
+    }
+
     private function completedSession(int $userId = 1): FocusSession
     {
         $session = new FocusSession([
