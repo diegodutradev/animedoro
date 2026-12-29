@@ -73,8 +73,15 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString('h-14 w-14', $landing);
         $this->assertStringContainsString('lg:h-32 lg:w-32', $landing);
 
-        $this->assertStringContainsString("bunny('Bricolage Grotesque'", $vite);
-        $this->assertStringContainsString("--font-brand: 'Bricolage Grotesque'", $css);
+        $this->assertStringContainsString("bunny('Lilita One'", $vite);
+        $this->assertStringContainsString('weights: [400]', $vite);
+        $this->assertStringContainsString("--font-brand: 'Lilita One'", $css);
+        $this->assertStringNotContainsString('Bricolage Grotesque', $vite);
+        $this->assertStringNotContainsString('Bricolage Grotesque', $css);
+        // Lilita One só tem o peso 400: evita negrito sintético no wordmark.
+        $this->assertStringNotContainsString('font-extrabold', $layout);
+        $this->assertStringNotContainsString('font-extrabold', $guestLayout);
+        $this->assertStringNotContainsString('font-extrabold', $landing);
     }
 
     public function test_themes_use_the_tomato_mystic_palette(): void
@@ -108,7 +115,9 @@ class LayoutFrontendTest extends TestCase
         $this->assertStringContainsString('from-[#56D6BE] to-[#FFAA78]', $themeOptions);
         $this->assertStringContainsString('data-theme-option', $themeOptions);
         $this->assertStringContainsString('aria-pressed', $themeOptions);
-        $this->assertStringContainsString('<x-theme-switcher variant="embedded"', $timer);
+        // O seletor de temas vive no cabeçalho/menu; o timer não repete o seletor.
+        $this->assertStringNotContainsString('<x-theme-switcher', $timer);
+        $this->assertStringNotContainsString('Tema do seu foco', $timer);
 
         foreach ([
             'js/app.js',
@@ -127,6 +136,24 @@ class LayoutFrontendTest extends TestCase
             $this->assertStringNotContainsString('139 127 255', $contents, $file);
             $this->assertStringNotContainsString('139,127,255', $contents, $file);
         }
+    }
+
+    public function test_avatar_changes_sync_the_header_and_mobile_menu_without_reload(): void
+    {
+        $layout = file_get_contents(resource_path('views/components/layout.blade.php'));
+        $script = file_get_contents(resource_path('js/app.js'));
+        $profile = file_get_contents(app_path('Livewire/Profile.php'));
+
+        $this->assertIsString($layout);
+        $this->assertIsString($script);
+        $this->assertIsString($profile);
+
+        // Cabeçalho desktop + card do usuário no menu mobile.
+        $this->assertSame(2, substr_count($layout, 'data-user-avatar'));
+        $this->assertStringContainsString("addEventListener('avatar-updated'", $script);
+        $this->assertStringContainsString("querySelectorAll('[data-user-avatar]')", $script);
+        $this->assertStringContainsString('image.src = url', $script);
+        $this->assertStringContainsString("dispatch('avatar-updated', url: Auth::user()->avatarUrl())", $profile);
     }
 
     public function test_theme_switcher_is_accessible_and_persists_the_choice(): void

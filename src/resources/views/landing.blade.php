@@ -7,7 +7,7 @@
     <div class="landing-backdrop" aria-hidden="true"></div>
 
     <header class="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:gap-4 sm:px-8 sm:py-6">
-        <a href="{{ route('home') }}" class="group inline-flex min-w-0 items-center gap-2 font-brand text-2xl font-extrabold leading-none tracking-[-0.035em] sm:gap-3 sm:text-4xl lg:text-5xl">
+        <a href="{{ route('home') }}" class="group inline-flex min-w-0 items-center gap-2 font-brand text-2xl leading-none tracking-[-0.02em] sm:gap-3 sm:text-4xl lg:text-5xl">
             <img src="{{ asset('images/tomate-mistico.png') }}?v=2"
                  srcset="{{ asset('images/tomate-mistico.png') }}?v=2 1x, {{ asset('images/tomate-mistico-256.png') }}?v=2 2x"
                  alt=""

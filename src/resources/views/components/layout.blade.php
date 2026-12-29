@@ -49,11 +49,12 @@
                                  width="96"
                                  height="96"
                                  class="h-10 w-10 shrink-0 object-contain drop-shadow-[0_10px_24px_rgba(86,214,134,0.22)] transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 sm:h-16 sm:w-16 lg:h-24 lg:w-24">
-                            <span class="truncate font-brand text-xl font-extrabold tracking-[-0.035em] sm:text-2xl lg:text-3xl">Animedoro</span>
+                            <span class="truncate font-brand text-xl tracking-[-0.02em] sm:text-2xl lg:text-3xl">Animedoro</span>
                         </a>
                         @auth
                             <p class="mt-1.5 hidden items-center gap-2 text-xs text-paper/50 sm:text-sm lg:flex">
                                 <img src="{{ auth()->user()->avatarUrl() }}"
+                                     data-user-avatar
                                      alt=""
                                      aria-hidden="true"
                                      width="32"
@@ -146,6 +147,7 @@
             @auth
                 <a href="/perfil" class="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 transition-colors hover:border-white/20 hover:bg-white/[0.06]">
                     <img src="{{ auth()->user()->avatarUrl() }}"
+                         data-user-avatar
                          alt=""
                          aria-hidden="true"
                          width="48"

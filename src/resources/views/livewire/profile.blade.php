@@ -33,10 +33,10 @@
         </div>
 
         <form wire:submit="updateAvatar" class="space-y-4">
-            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3" role="radiogroup" aria-label="Avatares disponíveis">
+            <div class="grid grid-cols-3 sm:grid-cols-7 gap-2 sm:gap-3" role="radiogroup" aria-label="Avatares disponíveis">
                 @foreach ($avatars as $option)
                     <label wire:key="avatar-option-{{ $option->value }}"
-                           class="group relative block cursor-pointer {{ $loop->last ? 'col-start-2 sm:col-start-3' : '' }}">
+                           class="group relative block cursor-pointer">
                         <input type="radio"
                                wire:model="avatar"
                                value="{{ $option->value }}"
